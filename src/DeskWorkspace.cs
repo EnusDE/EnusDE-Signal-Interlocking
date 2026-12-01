@@ -14,7 +14,7 @@ namespace EnusDE.Signaltechnik {
         WorkspaceSurface workspace;
         bool workspaceContext,editingWorkspace;
         bool workspaceFit=true,editorViewSaved,dispatcherViewSaved;
-        string workspaceActionError;
+        string workspaceActionError,dispatcherViewDesk;
         float editorZoom=1,dispatcherZoom=1;
         Vector2 editorScroll=new Vector2(0,1),dispatcherScroll=new Vector2(0,1);
 
@@ -46,7 +46,7 @@ namespace EnusDE.Signaltechnik {
                 editingWorkspace=editing;
                 panelZoom=keepView?zoom:editing?editorZoom:dispatcherZoom;
                 panelScrollPosition=keepView?scroll:editing?editorScroll:dispatcherScroll;
-                workspaceFit=!keepView&&(editing?!editorViewSaved:!dispatcherViewSaved);
+                workspaceFit=!keepView&&(editing?(!editorViewSaved||editorViewDesk!=deskId):(!dispatcherViewSaved||dispatcherViewDesk!=deskId));
                 selectedX=selectedY=-1;
                 region=null;
                 workspaceActionError=null;
@@ -58,7 +58,7 @@ namespace EnusDE.Signaltechnik {
                 editorCatalogueForm=null;
                 pendingDeskRemoval=null;
                 editorLinksAfterSelection=page==3;
-                page=page==1||page==7?page:4;editorDetailsOpen=showTools&&page==7;
+                page=page==1||page==7||page==16?page:4;editorDetailsOpen=showTools&&page==7;
             }
             ResetWorkspacePage(page);
             var window=CustomWindowHandle.Create(ActiveWindowId);
@@ -82,7 +82,7 @@ namespace EnusDE.Signaltechnik {
             if(panelScroll==null)return;
             RememberPanelScroll();
             if(editingWorkspace)SaveEditorView();
-            else {dispatcherZoom=panelZoom;dispatcherScroll=panelScrollPosition;dispatcherViewSaved=true;}
+            else {dispatcherViewDesk=deskId;dispatcherZoom=panelZoom;dispatcherScroll=panelScrollPosition;dispatcherViewSaved=true;}
         }
 
         void ReleaseWorkspaceCanvas() {
@@ -165,7 +165,9 @@ namespace EnusDE.Signaltechnik {
             root.SetAsLastSibling();
             workspace=root.gameObject.AddComponent<WorkspaceSurface>();
             workspace.Initialize(root);
-            workspace.ReadTitle=()=>CurrentDeskLabel+" · "+Math.Round(panelZoom*100)+" %";
+            bool master=CurrentDesk?.IsMaster==true;
+            if(master)workspace.Title.color=MasterLayoutSurface.Accent;
+            workspace.ReadTitle=()=>(master?WindowText("MASTER INTERLOCKING","ESTW-ÜBERSICHT")+"  |  ":"")+CurrentDeskLabel+" · "+Math.Round(panelZoom*100)+" %";
             workspace.ReadStatus=()=>panelError??workspaceActionError??status;
             workspace.ReadSelection=()=>DispatcherReleaseFeedback()??(panelButtons.Start==null?SelectedFieldStatus():SignalCaption(panelButtons.Start)+(panelButtons.End==null?" → "+WindowText("Choose destination","Ziel wählen"):" → "+SignalCaption(panelButtons.End)));
             workspace.Closed=()=>{workspaceContext=false;};
@@ -224,8 +226,12 @@ namespace EnusDE.Signaltechnik {
 
         void FitWorkspace() {
             var viewport=panelScroll?.viewport;
-            if(panel!=null&&viewport!=null&&viewport.rect.width>16&&viewport.rect.height>16)
-                ChangeZoom(Mathf.Min((viewport.rect.width-16)/(panel.Columns*PanelGeometry.CellWidth),(viewport.rect.height-16)/(panel.Rows*PanelGeometry.CellHeight)));
+            if(panel==null||viewport==null||viewport.rect.width<=16||viewport.rect.height<=16)return;
+            if(CurrentDesk?.IsMaster==true) {
+                var fit=EditorLayout.FitMaster(panel,viewport.rect.width,viewport.rect.height);
+                ChangeZoom((float)fit.Zoom);
+                panelView.CenterOn(fit.CenterX,fit.CenterY);
+            } else ChangeZoom(Mathf.Min((viewport.rect.width-16)/(panel.Columns*PanelGeometry.CellWidth),(viewport.rect.height-16)/(panel.Rows*PanelGeometry.CellHeight)));
         }
 
         void BuildWorkspaceDiagram(RectTransform frame,Func<bool> isCurrent,bool editor=false) {
@@ -242,7 +248,7 @@ namespace EnusDE.Signaltechnik {
             if(content!=null){content.anchorMin=content.anchorMax=content.pivot=new Vector2(0,1);content.anchoredPosition=Vector2.zero;}
             var drawing=WorkspaceSurface.Rect(content!=null?content:viewport,"Track diagram");
             panelView=drawing.gameObject.AddComponent<PanelView>();
-            panelView.Initialize(panel,Visual,PressCell,()=>!stopped&&isCurrent()&&PanelVisible,CellContext,ChangeZoom,PreviewTile,SelectedRegion,editor);
+            panelView.Initialize(panel,Visual,PressCell,()=>!stopped&&isCurrent()&&PanelVisible,CellContext,ChangeZoom,PreviewTile,SelectedRegion,editor,editor||CurrentDesk?.IsMaster!=true);
             if(!editor&&CurrentDesk?.IsMaster==true)MasterLinkGraphic.Attach(panelView,desks,deskId,false);
             if(editor){var surface=content.gameObject.AddComponent<EditorCanvasSurface>();surface.Initialize(panelView);panelView.ConfigureCanvas(surface);}
             if(editor)panelView.ConfigureMove(()=>editingWorkspace&&panelPage==1&&(editorMode==1||editorMode==2)&&regionAction==0&&pendingDelete==null&&!assigningPoint&&!HasPendingSignal,

@@ -28,7 +28,7 @@ namespace EnusDE.Signaltechnik {
     }
 
     public sealed partial class SignalRuntime {
-        internal const int WorkspaceCommandsWidth=278;
+        internal const int WorkspaceCommandsWidth=300;
         bool workspaceSessionOpen,workspaceMinimized;
         int workspaceVisibleSince;
         RectTransform endReview;
@@ -100,22 +100,27 @@ namespace EnusDE.Signaltechnik {
             WorkspaceSurface.Place(EditorSurface.Button(endReview,WindowText("Back to editor","Zurück zum Editor"),()=>{if(endReview!=null){Destroy(endReview.gameObject);endReview=null;}}).GetComponent<RectTransform>(),new WorkspaceBox(12,67,180,34));
             WorkspaceSurface.Place(EditorSurface.Button(endReview,WindowText("Discard and continue","Verwerfen und fortfahren"),()=>{Destroy(endReview.gameObject);endReview=null;proceed();}).GetComponent<RectTransform>(),new WorkspaceBox(204,67,194,34));
         }
-        void BuildWorkspaceCommands(RectTransform header,bool editing) {
+        void BuildWorkspaceCommands(RectTransform header,bool editing,bool upperRow=false) {
             var controls=WorkspaceSurface.Rect(header,"Interlocking commands");
             controls.anchorMin=controls.anchorMax=controls.pivot=new Vector2(1,.5f);
             controls.sizeDelta=new Vector2(WorkspaceCommandsWidth,34);
+            if(upperRow) {
+                controls.anchorMin=controls.anchorMax=controls.pivot=new Vector2(1,1);
+                controls.anchoredPosition=new Vector2(-8,-4);
+            }
             var parent=header.parent;
             void Add(string title,int x,int width,System.Action action) {
                 var button=EditorSurface.Button(controls,title,()=>{if(PanelVisible)Act(action);});
                 WorkspaceSurface.Place(button.GetComponent<RectTransform>(),new WorkspaceBox(x,0,width,32));
             }
             if(editing||WorkspaceEditable)
-                Add(editing?WindowText("Operation","Betrieb"):WindowText("Edit","Bearbeiten"),0,82,()=>{
+                Add(editing?WindowText("Operation","Betrieb"):WindowText("Edit","Bearbeiten"),0,86,()=>{
                     if(editing)ReviewWorkspaceExit(parent,()=>{tileDraft=null;lineDraft=null;ShowWorkspace(false,0,false);});
+                    else if(CurrentDesk?.IsMaster==true){PrepareMasterLayout(CurrentDesk.Id);ShowWorkspace(true,16,false);}
                     else ShowWorkspace(true,1,false);
                 });
-            Add(WindowText("Minimize","Minimieren"),86,86,MinimizeWorkspace);
-            Add(WindowText("End mode","Modus beenden"),176,100,()=>ReviewWorkspaceExit(parent,EndWorkspaceSession));
+            Add(WindowText("Minimize","Minimieren"),90,88,MinimizeWorkspace);
+            Add(WindowText("End mode","Modus beenden"),182,116,()=>ReviewWorkspaceExit(parent,EndWorkspaceSession));
         }
     }
 }

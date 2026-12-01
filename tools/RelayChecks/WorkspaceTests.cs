@@ -61,5 +61,15 @@ static class WorkspaceTests {
         var fitted=EditorLayout.Fit(empty,520,340);
         Check(Math.Abs(fitted.Zoom-520d/(13*72))<.001&&fitted.CenterX==405.5&&fitted.CenterY==251.5,
             "editor zoom centers on existing drawing cells even in a largely empty canvas");
+        empty.Areas.Add(new PanelArea{Id=Guid.NewGuid().ToString("N"),Code="ESTW",Name="Legacy master area",Kind="Stellwerk",X=0,Y=0,Width=512,Height=320});
+        var master=EditorLayout.FitMaster(empty,520,340);
+        Check(master==fitted&&EditorLayout.Fit(empty,520,340).Zoom<.03,
+            "master overview fits existing rails instead of reserved legacy area extents");
+        empty.Put(new PanelTile{X=20,Y=110});
+        var focused=EditorLayout.FitMaster(empty,520,340,new PanelRegion{X=384,Y=220,Width=128,Height=100});
+        Check(focused==fitted&&EditorLayout.FitMaster(empty,520,340).Zoom<.05,
+            "focusing a linked local interlocking excludes distant fields and the module's empty margins");
+        var emptyModule=EditorLayout.FitMaster(empty,520,340,new PanelRegion{X=250,Y=50,Width=30,Height=50});
+        Check(emptyModule==(1d,250.5d,50.5d),"an empty linked module is centered on its origin at a readable scale");
     }
 }

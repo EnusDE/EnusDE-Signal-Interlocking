@@ -32,8 +32,13 @@ namespace EnusDE.Signaltechnik {
         void BuildDeskPicker(UIPanelBuilder c) {
             c.AddField(LocalText.Get("Status"),()=>panelError??status,UIPanelBuilder.Frequency.Periodic);
             if(desks==null){c.AddLabel(panelError??"Spielstand wird geladen.");return;}
-            foreach(var desk in desks.Desks.Where(d=>editingWorkspace||d.Global||d.ShowInDispatcher).OrderByDescending(d=>d.IsMaster).ThenBy(d=>d.Code)) {
-                string id=desk.Id;c.AddButton((desk.IsMaster?"ESTW · ":"Örtlich · ")+desk.Code+" · "+desk.Name,()=>Act(()=>SelectDesk(id)));
+            foreach(bool master in new[]{true,false}) {
+                var choices=desks.Desks.Where(d=>d.IsMaster==master&&(editingWorkspace||d.Global||d.ShowInDispatcher)).OrderBy(d=>d.Code).ToArray();
+                if(choices.Length==0)continue;
+                c.AddSection(master?WindowText("Master interlockings","Übergeordnete ESTW"):WindowText("Local interlockings","Ortsstellwerke"));
+                foreach(var desk in choices) {
+                    string id=desk.Id;c.AddButton(desk.Code+" · "+desk.Name,()=>Act(()=>SelectDesk(id)));
+                }
             }
             c.AddButton(WindowText("Close selection","Auswahl schließen"),()=>{CloseWorkspaceContext();Mode(0);});
         }

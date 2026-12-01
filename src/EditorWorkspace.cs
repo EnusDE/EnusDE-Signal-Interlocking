@@ -24,7 +24,8 @@ namespace EnusDE.Signaltechnik {
             var surface=editorSurface=root.gameObject.AddComponent<EditorSurface>();
             bool catalogue=panelPage==4;
             surface.Initialize(root,catalogue);
-            surface.Title=()=>catalogue?WindowText("Choose an interlocking","Stellwerk auswählen"):CurrentDeskLabel+"  ·  "+Math.Round(panelZoom*100)+" %";
+            surface.Title=()=>catalogue?WindowText("Choose an interlocking","Stellwerk auswählen"):
+                (CurrentDesk?.IsMaster==true?WindowText("Master fields","ESTW-Streckenfelder"):WindowText("Local editor","Ortseditor"))+"  |  "+CurrentDeskLabel+"  ·  "+Math.Round(panelZoom*100)+" %";
             surface.Heading=ReadEditorPaneTitle;
             surface.Notice=()=>panelError??workspaceActionError??(catalogue?
                 WindowText("Choose the interlocking you want to edit.","Wähle das Stellwerk, das du bearbeiten möchtest."):
@@ -71,9 +72,13 @@ namespace EnusDE.Signaltechnik {
             Mode(4);
         }
 
-        void EnterEditorDesk(string id) {
+        void EnterEditorDesk(string id,bool preferOverview=false) {
             RequireEditorCatalogue();
             SelectDesk(id,false);
+            if(preferOverview&&CurrentDesk.IsMaster&&!assigningPoint&&!HasPendingSignal&&!editorLinksAfterSelection) {
+                OpenMasterLayout();
+                return;
+            }
             if(editorViewSaved&&id==editorViewDesk) {
                 panelZoom=editorZoom;panelScrollPosition=editorScroll;workspaceFit=false;
             }
@@ -115,7 +120,7 @@ namespace EnusDE.Signaltechnik {
             var viewport=panelScroll?.viewport;
             if(panel==null||viewport==null||viewport.rect.width<16||viewport.rect.height<16)return;
             float width=viewport.rect.width,height=viewport.rect.height;
-            var fit=EditorLayout.Fit(panel,width,height);
+            var fit=CurrentDesk?.IsMaster==true?EditorLayout.FitMaster(panel,width,height):EditorLayout.Fit(panel,width,height);
             ChangeZoom((float)fit.Zoom);
             Canvas.ForceUpdateCanvases();var desired=viewport.TransformPoint(viewport.rect.center);
             var current=panelView.rectTransform.TransformPoint(new Vector3((float)fit.CenterX*PanelGeometry.CellWidth*panelZoom,-(float)fit.CenterY*PanelGeometry.CellHeight*panelZoom));

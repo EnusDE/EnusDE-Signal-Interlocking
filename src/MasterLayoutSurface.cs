@@ -10,11 +10,12 @@ namespace EnusDE.Signaltechnik {
         public WorkspaceBox Header,Sidebar,Diagram,Footer;
         public static MasterLayoutGeometry For(double width,double height) {
             if(double.IsNaN(width)||double.IsInfinity(width)||double.IsNaN(height)||double.IsInfinity(height)||width<640||height<420)throw new ArgumentOutOfRangeException(nameof(width));
-            return new MasterLayoutGeometry{Header=new WorkspaceBox(12,8,width-24,72),Sidebar=new WorkspaceBox(12,88,240,height-132),Diagram=new WorkspaceBox(264,88,width-276,height-132),Footer=new WorkspaceBox(12,height-36,width-24,28)};
+            return new MasterLayoutGeometry{Header=new WorkspaceBox(12,8,width-24,80),Sidebar=new WorkspaceBox(12,96,272,height-140),Diagram=new WorkspaceBox(296,96,width-308,height-140),Footer=new WorkspaceBox(12,height-36,width-24,28)};
         }
     }
     // All controls and the diagram have separate fixed regions inside the native window.
     sealed class MasterLayoutSurface:MonoBehaviour {
+        internal static readonly Color Accent=new Color(.97f,.78f,.42f);
         RectTransform root,header,footer;
         TMP_Text notice;
         Vector2 lastSize;
@@ -26,15 +27,24 @@ namespace EnusDE.Signaltechnik {
         public PanelDocument Document;
         public Func<string> Notice;
         public Action RestoreView;
-        public void Initialize(RectTransform value,string title,string hint) {
+        public void Initialize(RectTransform value,string title,string caption) {
             root=value;root.gameObject.AddComponent<Image>().color=WorkspaceSurface.Background;
-            header=WorkspaceSurface.Rect(root,"Module header");footer=WorkspaceSurface.Rect(root,"Module status");
-            Sidebar=WorkspaceSurface.Rect(root,"Module controls",WorkspaceSurface.Panel);Frame=WorkspaceSurface.Rect(root,"Module diagram",WorkspaceSurface.Panel);
-            var label=WorkspaceSurface.Text(header,"Title",title,17);WorkspaceSurface.Fill(label.rectTransform,0,0,SignalRuntime.WorkspaceCommandsWidth+300,36);
-            var instructions=WorkspaceSurface.Text(header,"Help",hint,13);WorkspaceSurface.Fill(instructions.rectTransform,0,38,0,0);
-            var zoom=WorkspaceSurface.Rect(header,"Module zoom");zoom.anchorMin=zoom.anchorMax=zoom.pivot=new Vector2(1,1);zoom.sizeDelta=new Vector2(290,32);zoom.anchoredPosition=new Vector2(-SignalRuntime.WorkspaceCommandsWidth,-2);
-            string[] names={"−","+","100 %",LocalText.Select("Fit diagram","Tafel einpassen")};int[] widths={30,30,58,148};int left=0;
-            for(int i=0;i<names.Length;i++){int action=i;var button=EditorSurface.Button(zoom,names[i],()=>{if(View==null)return;if(action==3)Fit();else View.SetZoom(action==2?1:View.Zoom*(action==0?.8f:1.25f));});WorkspaceSurface.Place(button.GetComponent<RectTransform>(),new WorkspaceBox(left,0,widths[i],32));left+=widths[i]+6;}
+            header=WorkspaceSurface.Rect(root,"Module header",new Color(.14f,.13f,.10f));footer=WorkspaceSurface.Rect(root,"Module status",WorkspaceSurface.Panel);
+            Sidebar=WorkspaceSurface.Rect(root,"Module controls",WorkspaceSurface.Panel);Frame=WorkspaceSurface.Rect(root,"Module diagram",new Color(.054f,.086f,.106f));
+            var label=WorkspaceSurface.Text(header,"Title",title,18);label.color=Accent;
+            WorkspaceSurface.Fill(label.rectTransform,12,4,SignalRuntime.WorkspaceCommandsWidth+12,44);
+            var description=WorkspaceSurface.Text(header,"Caption",caption,14);WorkspaceSurface.Fill(description.rectTransform,12,40,SignalRuntime.WorkspaceCommandsWidth+12,0);
+            var zoom=WorkspaceSurface.Rect(header,"Module zoom");zoom.anchorMin=zoom.anchorMax=zoom.pivot=new Vector2(1,1);zoom.sizeDelta=new Vector2(288,32);zoom.anchoredPosition=new Vector2(-8,-46);
+            string[] names={"−","+","100 %",LocalText.Select("Fit overview","Übersicht einpassen")};int[] widths={30,30,58,148};int left=0;
+            for(int i=0;i<names.Length;i++){
+                int action=i;
+                var button=EditorSurface.Button(zoom,names[i],()=>{
+                    if(View==null||Scroll?.viewport==null)return;
+                    if(action==3)Fit();
+                    else View.ZoomAt(action==2?1:View.Zoom*(action==0?.8f:1.25f),Scroll.viewport.TransformPoint(Scroll.viewport.rect.center));
+                });
+                WorkspaceSurface.Place(button.GetComponent<RectTransform>(),new WorkspaceBox(left,0,widths[i],32));left+=widths[i]+6;
+            }
             notice=WorkspaceSurface.Text(footer,"Status","",13);
         }
         public void SetInitialView(bool fit){fitPending=fit;if(!fit)StartCoroutine(Restore());}
@@ -47,11 +57,13 @@ namespace EnusDE.Signaltechnik {
             notice.text=Notice?.Invoke()??"";
             if(fitPending&&Scroll?.viewport!=null&&Scroll.viewport.rect.width>16){fitPending=false;Fit();}
         }
-        void Fit() {
+        internal void Fit(PanelRegion focus=null) {
             if(View==null||Scroll?.viewport==null||Document==null)return;
-            float width=Scroll.viewport.rect.width,height=Scroll.viewport.rect.height;var fit=EditorLayout.Fit(Document,width,height);View.SetZoom((float)fit.Zoom);Canvas.ForceUpdateCanvases();
-            float sx=PanelGeometry.CellWidth*View.Zoom,sy=PanelGeometry.CellHeight*View.Zoom,dx=Document.Columns*sx-width,dy=Document.Rows*sy-height;
-            Scroll.normalizedPosition=new Vector2(dx<=0?0:Mathf.Clamp01(((float)fit.CenterX*sx-width/2)/dx),dy<=0?1:1-Mathf.Clamp01(((float)fit.CenterY*sy-height/2)/dy));
+            float width=Scroll.viewport.rect.width,height=Scroll.viewport.rect.height;
+            if(width<=16||height<=16)return;
+            var fit=EditorLayout.FitMaster(Document,width,height,focus);
+            View.SetZoom((float)fit.Zoom);Canvas.ForceUpdateCanvases();
+            View.CenterOn(fit.CenterX,fit.CenterY);
         }
     }
     sealed class MasterModuleDrag:MonoBehaviour,IInitializePotentialDragHandler,IBeginDragHandler,IDragHandler,IEndDragHandler {

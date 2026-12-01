@@ -55,6 +55,9 @@ namespace EnusDE.Signaltechnik {
             }
             c.AddButton(WindowText("Refresh line indications","Streckenanzeigen aktualisieren"),RefreshWorkspaceFields);
             if(editingWorkspace)c.AddButton(WindowText("Back to track diagram","Zurück zum Gleisbild"),()=>{lineIndicatorTarget=null;panelPage=1;ResetEditor();CloseWorkspaceContext();Rebuild(false);});
+            if(editingWorkspace&&CurrentDesk?.IsMaster==true&&lineIndicatorTarget==null)
+                c.AddButton(WindowText("Back to ESTW overview","Zurück zur ESTW-Übersicht"),()=>Act(()=>
+                    ReviewWorkspaceExit(editorSurface.transform,()=>{lineDraft=null;OpenMasterLayout();})));
         }
         void ResetLineDetection(LineTrackDefinition draft){draft.Forward.Clear();draft.Reverse.Clear();draft.Anchors.Clear();draft.Topology="";lineForwardPlans.Clear();lineReversePlans.Clear();ClearLineDetectionProposal();}
         void BuildLineEditor(UIPanelBuilder c,LineTrackDefinition draft) {

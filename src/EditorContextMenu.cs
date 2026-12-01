@@ -69,6 +69,8 @@ namespace EnusDE.Signaltechnik {
             items.Add(MenuItem.Submenu(WindowText("Regions","Bereiche"),regions));
             }
             if(general) {
+            if(CurrentDesk?.IsMaster==true)
+                items.Add(MenuItem.Action(WindowText("Edit ESTW overview","ESTW-Übersicht bearbeiten"),Guard(()=>ReviewWorkspaceExit(editorSurface.transform,OpenMasterLayout))));
             items.Insert(0,MenuItem.Action(WindowText("Choose interlocking","Stellwerk wählen"),Guard(OpenEditorCatalogue)));
             items.Insert(1,MenuItem.Action(WindowText("Set up and check","Einrichten und prüfen"),Guard(OpenSetupAssistant)));
             items.Add(MenuItem.Submenu(WindowText("Signals and routes","Signale und Fahrstraßen"),new List<MenuItem>{
@@ -85,7 +87,7 @@ namespace EnusDE.Signaltechnik {
             items.Add(MenuItem.Submenu(WindowText("Interlocking and line","Stellwerk und Strecke"),new List<MenuItem>{
                 MenuItem.Action(WindowText("Manage this interlocking…","Dieses Stellwerk verwalten …"),Guard(()=>{string id=deskId;OpenEditorCatalogue();OpenCatalogueForm(id);} )),
                 MenuItem.Action(WindowText("Open line / GWB","Freie Strecke / GWB"),Guard(OpenFreeLines)),
-                MenuItem.Action(WindowText("Master modules","ESTW-Module"),Guard(()=>WorkspacePage(8))),
+                MenuItem.Action(WindowText("Edit ESTW overview","ESTW-Übersicht bearbeiten"),Guard(()=>ReviewWorkspaceExit(editorSurface.transform,OpenMasterLayout))),
                 MenuItem.Action(WindowText("Configure fixed targets and contacts…","Feste Ziele und Kontakte einrichten …"),Guard(()=>{automationPage=1;WorkspacePage(7);})),
                 MenuItem.Action(WindowText("Refresh and inspect installation…","Anlage aktualisieren und prüfen …"),Guard(OpenInstallationAudit)),
                 MenuItem.Submenu(WindowText("Extend working area","Arbeitsfläche erweitern"),new List<MenuItem>{

@@ -118,7 +118,7 @@ namespace EnusDE.Signaltechnik {
             c.AddLabel(LocalText.Get("Übernommen wird eine unabhängige Zeichnung mit denselben Spiel-IDs. Spätere Geometrieänderungen werden nicht automatisch zwischen den Tafeln gespiegelt."));
         }
         void ChangeZoom(float value) {
-            value=Mathf.Clamp(value,.025f,2);
+            value=Mathf.Clamp(value,CurrentDesk?.IsMaster==true?.005f:.025f,2);
             if(editingWorkspace&&panelView?.CanvasSurface!=null&&panelScroll?.viewport!=null){panelZoom=value;panelView.ZoomAt(value,panelView.WheelAnchor??panelScroll.viewport.TransformPoint(panelScroll.viewport.rect.center));nextPanelRead=0;return;}
             if(panelView==null){panelZoom=value;return;}var old=panelZoom;var position=panelScroll==null?new Vector2(0,1):panelScroll.normalizedPosition;var viewport=panelScroll?.viewport;float width=viewport==null?0:viewport.rect.width,height=viewport==null?0:viewport.rect.height;
             float cx=(Mathf.Max(0,panel.Columns*PanelGeometry.CellWidth*old-width)*position.x+width/2)/(PanelGeometry.CellWidth*old),cy=(Mathf.Max(0,panel.Rows*PanelGeometry.CellHeight*old-height)*(1-position.y)+height/2)/(PanelGeometry.CellHeight*old);

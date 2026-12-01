@@ -17,17 +17,18 @@ namespace EnusDE.Signaltechnik {
 
         void BuildEditorCatalogue(UIPanelBuilder c) {
             if(!WorkspaceEditable)return;
-            c.AddLabel(WindowText("Open a diagram to edit it, or use Manage for its name and deletion.","Tafel zum Bearbeiten öffnen oder über Verwalten umbenennen und löschen."));
             if(HasPendingSignal)c.AddLabel(LocalText.Get("Signal ")+Code(pendingSignalId)+" vorgemerkt. Zielstellwerk auswählen.");
             if(assigningPoint)c.AddLabel(WindowText("Switch selected. Choose its target interlocking.","Weiche vorgemerkt. Zielstellwerk auswählen."));
-            foreach(var desk in desks.Desks.OrderByDescending(d=>d.IsMaster).ThenBy(d=>d.Code,StringComparer.OrdinalIgnoreCase)) {
-                var id=desk.Id;
-                c.HStack(row=>{
-                    row.AddButton((desk.IsMaster?"ESTW · ":"")+desk.Code+" · "+desk.Name,()=>Act(()=>EnterEditorDesk(id)));
-                    row.AddButton(WindowText("Manage","Verwalten"),()=>Act(()=>OpenCatalogueForm(id)));
-                    if(desk.IsMaster)row.AddButton(WindowText("Modules","Module"),()=>Act(()=>{EnterEditorDesk(id);OpenMasterLayout();}));
-                    else row.AddButton(WindowText("Lines / blocks","Strecken / Block"),()=>Act(()=>{EnterEditorDesk(id);OpenFreeLines();}));
-                });
+            foreach(bool master in new[]{true,false}) {
+                c.AddSection(master?WindowText("Master interlockings","Übergeordnete ESTW"):WindowText("Local interlockings","Ortsstellwerke"));
+                foreach(var desk in desks.Desks.Where(d=>d.IsMaster==master).OrderBy(d=>d.Code,StringComparer.OrdinalIgnoreCase)) {
+                    var id=desk.Id;
+                    c.HStack(row=>{
+                        row.AddButton(desk.Code+" · "+desk.Name,()=>Act(()=>EnterEditorDesk(id,preferOverview:true)));
+                        row.AddButton(WindowText("Manage","Verwalten"),()=>Act(()=>OpenCatalogueForm(id)));
+                        if(!master)row.AddButton(WindowText("Lines / blocks","Strecken / Block"),()=>Act(()=>{EnterEditorDesk(id);OpenFreeLines();}));
+                    });
+                }
             }
             c.AddButton(WindowText("New local interlocking","Neues örtliches Stellwerk"),()=>Act(()=>OpenCatalogueForm("")));
             c.AddButton(WindowText("New master interlocking","Neues übergeordnetes Stellwerk"),()=>Act(()=>OpenCatalogueForm("",true)));
@@ -60,7 +61,7 @@ namespace EnusDE.Signaltechnik {
                         desks=catalogueMaster?deskStore.CreateMaster(desks,catalogueCode,catalogueName):deskStore.CreateLocal(desks,catalogueCode,catalogueName,new PanelDocument{WorldKey=scope});
                         editorCatalogueForm=null;
                         CloseWorkspaceContext();
-                        EnterEditorDesk(desks.Desks.Last().Id);
+                        EnterEditorDesk(desks.Desks.Last().Id,preferOverview:true);
                     } else {
                         desks=deskStore.Rename(desks,id,catalogueCode,catalogueName);
                         panel=CurrentDesk.Panel;
@@ -77,7 +78,8 @@ namespace EnusDE.Signaltechnik {
                 pendingDeskVersion=Entry.Shared.ConfigurationVersion;
                 RefreshWorkspaceFields();
             }));
-            if(desk!=null)c.AddButton(WindowText("Open diagram","Gleisbild bearbeiten"),()=>Act(()=>{editorCatalogueForm=null;CloseWorkspaceContext();EnterEditorDesk(id);}));
+            if(desk!=null)c.AddButton(desk.IsMaster?WindowText("Edit ESTW overview","ESTW-Übersicht bearbeiten"):WindowText("Open diagram","Gleisbild bearbeiten"),
+                ()=>Act(()=>{editorCatalogueForm=null;CloseWorkspaceContext();EnterEditorDesk(id,preferOverview:true);}));
             if(desk!=null)BuildDeskOperatingEditor(c,id);
         }
 

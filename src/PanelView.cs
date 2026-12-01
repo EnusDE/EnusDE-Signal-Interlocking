@@ -43,7 +43,7 @@ namespace EnusDE.Signaltechnik {
         PanelWindow visible;
         double next;
         float scale=1;
-        bool editorStyle;
+        bool editorStyle,showGrid;
         Func<bool> canMove;
         Action<PanelDrag> move;
         PanelDrag dragging;
@@ -65,9 +65,9 @@ namespace EnusDE.Signaltechnik {
             if(scroll?.content!=null){var offset=scroll.content.parent.InverseTransformVector(anchor-rectTransform.TransformPoint(scaled));scroll.StopMovement();scroll.content.anchoredPosition+=(Vector2)offset;}
             WheelAnchor=null;Refresh();
         }
-        public void Initialize(PanelDocument doc,Func<int,int,PanelVisual> read,Action<int,int,bool> press,Func<bool> alive,Action<int,int,bool> right,Action<float> zoom,Func<PanelTile> draft,Func<PanelRegion> selected,bool editor=false) {
+        public void Initialize(PanelDocument doc,Func<int,int,PanelVisual> read,Action<int,int,bool> press,Func<bool> alive,Action<int,int,bool> right,Action<float> zoom,Func<PanelTile> draft,Func<PanelRegion> selected,bool editor=false,bool showGrid=true) {
             document=doc;this.read=read;this.press=press;this.alive=alive;this.right=right;this.zoom=zoom;this.draft=draft;this.selected=selected;
-            editorStyle=editor;
+            editorStyle=editor;this.showGrid=showGrid;
             color=editor?new Color(.054f,.086f,.106f):new Color(.025f,.1f,.11f);raycastTarget=true;rectTransform.pivot=new Vector2(0,1);rectTransform.anchorMin=rectTransform.anchorMax=new Vector2(0,1);
             size=gameObject.AddComponent<LayoutElement>();scroll=GetComponentInParent<ScrollRect>();SetZoom(1);
         }
@@ -85,12 +85,14 @@ namespace EnusDE.Signaltechnik {
             if(CanvasSurface!=null){float pad=EditorCanvasGeometry.Border;CanvasSurface.rectTransform.sizeDelta=new Vector2(width+2*pad*PanelGeometry.CellWidth*scale,height+2*pad*PanelGeometry.CellHeight*scale);rectTransform.anchoredPosition=new Vector2(pad*PanelGeometry.CellWidth*scale,-pad*PanelGeometry.CellHeight*scale);}
             Refresh();
         }
-        public bool RevealCell(int x,int y) {
+        public bool RevealCell(int x,int y)=>CenterOn(x+.5,y+.5);
+        internal bool CenterOn(double x,double y) {
             if(scroll?.viewport==null||scroll.content==null||document==null||scroll.viewport.rect.width<=0||scroll.viewport.rect.height<=0)return false;
             float pad=CanvasSurface!=null?EditorCanvasGeometry.Border:0;
             float width=scroll.content.rect.width-scroll.viewport.rect.width,height=scroll.content.rect.height-scroll.viewport.rect.height;
-            if(width>0)scroll.horizontalNormalizedPosition=Mathf.Clamp01(((x+.5f+pad)*PanelGeometry.CellWidth*scale-scroll.viewport.rect.width/2)/width);
-            if(height>0)scroll.verticalNormalizedPosition=1-Mathf.Clamp01(((y+.5f+pad)*PanelGeometry.CellHeight*scale-scroll.viewport.rect.height/2)/height);
+            scroll.StopMovement();
+            if(width>0)scroll.horizontalNormalizedPosition=Mathf.Clamp01((((float)x+pad)*PanelGeometry.CellWidth*scale-scroll.viewport.rect.width/2)/width);
+            if(height>0)scroll.verticalNormalizedPosition=1-Mathf.Clamp01((((float)y+pad)*PanelGeometry.CellHeight*scale-scroll.viewport.rect.height/2)/height);
             Refresh();return true;
         }
         public bool IsVisible(PanelTile tile)=>visible.Contains(tile.X,tile.Y);
@@ -201,7 +203,7 @@ PlaceSignalCaption(second,item,true);
         }
         protected override void OnPopulateMesh(VertexHelper vh) {
             vh.Clear();if(document==null)return;float sx=PanelGeometry.CellWidth*scale,sy=PanelGeometry.CellHeight*scale;PanelChunk.Quad(vh,new Vector2(0,-document.Rows*sy),new Vector2(document.Columns*sx,0),color);
-            if(editorStyle||scale>=.6f){
+            if(showGrid&&(editorStyle||scale>=.6f)){
                 int stride=editorStyle?EditorLayout.GridStride(sy):1;
                 var gridColor=editorStyle?new Color(.12f,.18f,.21f):new Color(.14f,.17f,.18f);
                 for(int x=visible.Left/stride*stride;x<=visible.Right+1;x+=stride)PanelChunk.Line(vh,new Vector2(x*sx,-visible.Top*sy),new Vector2(x*sx,-(visible.Bottom+1)*sy),1,gridColor);

@@ -22,18 +22,38 @@ namespace EnusDE.Signaltechnik {
         }
 
         public static (double Zoom,double CenterX,double CenterY) Fit(PanelDocument panel,double width,double height) {
-            if(panel.Tiles.Count==0&&panel.Areas.Count==0)
+            return Fit(panel,width,height,true);
+        }
+
+        public static (double Zoom,double CenterX,double CenterY) FitMaster(PanelDocument panel,double width,double height,PanelRegion focus=null) {
+            if(focus==null)return Fit(panel,width,height,false);
+            int left=focus.X+focus.Width,top=focus.Y+focus.Height,right=focus.X,bottom=focus.Y;
+            foreach(var tile in panel.Tiles) {
+                if(!focus.Contains(tile.X,tile.Y))continue;
+                left=Math.Min(left,tile.X);top=Math.Min(top,tile.Y);
+                right=Math.Max(right,tile.X+1);bottom=Math.Max(bottom,tile.Y+1);
+            }
+            return right>left&&bottom>top?FitBounds(width,height,left,top,right,bottom):
+                (1,focus.X+.5,focus.Y+.5);
+        }
+
+        static (double Zoom,double CenterX,double CenterY) Fit(PanelDocument panel,double width,double height,bool includeAreas) {
+            if(panel.Tiles.Count==0&&(!includeAreas||panel.Areas.Count==0))
                 return (Math.Min(1,Math.Max(.65,Math.Min(width/480,height/336))),5,3.5);
             int left=panel.Columns,top=panel.Rows,right=0,bottom=0;
             foreach(var tile in panel.Tiles) {
                 left=Math.Min(left,tile.X);top=Math.Min(top,tile.Y);
                 right=Math.Max(right,tile.X+1);bottom=Math.Max(bottom,tile.Y+1);
             }
-            foreach(var area in panel.Areas) {
+            if(includeAreas)foreach(var area in panel.Areas) {
                 left=Math.Min(left,area.X);top=Math.Min(top,area.Y);
                 right=Math.Max(right,area.X+area.Width);bottom=Math.Max(bottom,area.Y+area.Height);
             }
-            double zoom=Math.Min(1.25,Math.Max(.025,Math.Min(width/(PanelGeometry.CellWidth*(right-left+2)),height/(PanelGeometry.CellHeight*(bottom-top+2)))));
+            return FitBounds(width,height,left,top,right,bottom);
+        }
+
+        static (double Zoom,double CenterX,double CenterY) FitBounds(double width,double height,int left,int top,int right,int bottom) {
+            double zoom=Math.Min(1.25,Math.Max(.005,Math.Min(width/(PanelGeometry.CellWidth*(right-left+2)),height/(PanelGeometry.CellHeight*(bottom-top+2)))));
             return (zoom,(left+right)/2d,(top+bottom)/2d);
         }
 
