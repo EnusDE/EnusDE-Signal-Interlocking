@@ -66,7 +66,8 @@ namespace EnusDE.Signaltechnik {
         }
         string RouteStatus(RouteRun run) {
             string stage=run.Stage==RouteStage.Preparing?"läuft ein":run.Stage==RouteStage.WaitingProtection?"Schutzwartezeit / Freiprüfung":run.Stage==RouteStage.Set?"festgelegt":run.Stage==RouteStage.Running?"befahren":run.Stage==RouteStage.Fault?"Störung / Verschluss bleibt":"Halt / Restfestlegung";
-            return run.Route.Code+": "+stage+" · "+run.Reason+"\n"+(string.IsNullOrEmpty(run.FaultReason)?"":"Erster Fehler: "+run.FaultReason+"\n")+string.Join(" · ",run.PointStates.Select(p=>PointAssignments.Caption(desks,p.Key)+": "+p.Value))+"\nFrei: "+run.ReleasedSwitches.Count+"/"+run.Route.Switches.Count+" Weichen, "+run.ReleasedSections.Count+"/"+run.Route.Sections.Count+" Abschnitte"+(string.IsNullOrEmpty(run.ReleaseStatus)?"":"\nHilfsauflösung: "+run.ReleaseStatus);
+            return run.Route.Code+": "+stage+" · "+run.Reason+"\n"+(run.RearUnknown?WindowText("Train rear unknown","Zugschluss unbekannt")+"\n":"")+
+                (string.IsNullOrEmpty(run.FaultReason)?"":"Erster Fehler: "+run.FaultReason+"\n")+string.Join(" · ",run.PointStates.Select(p=>PointAssignments.Caption(desks,p.Key)+": "+p.Value))+"\nFrei: "+run.ReleasedSwitches.Count+"/"+run.Route.Switches.Count+" Weichen, "+run.ReleasedSections.Count+"/"+run.Route.Sections.Count+" Abschnitte"+(string.IsNullOrEmpty(run.ReleaseStatus)?"":"\nHilfsauflösung: "+run.ReleaseStatus);
         }
         void BuildRelease(UIPanelBuilder c,RouteRun run) {
             c.AddField(LocalText.Select("Release status","Auflösungsstatus"),()=>ReleaseProgress(run),UIPanelBuilder.Frequency.Periodic);

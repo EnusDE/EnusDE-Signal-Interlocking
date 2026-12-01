@@ -13,17 +13,21 @@ namespace EnusDE.Signaltechnik {
         public AuxiliaryFunction Function;
         public string PermissionLine="";
         public string ReferenceSignal="";
+        [Newtonsoft.Json.JsonProperty(NullValueHandling=Newtonsoft.Json.NullValueHandling.Ignore)]
+        public string WaypointSignal;
         public AuxiliaryTarget Clone(){var copy=(AuxiliaryTarget)MemberwiseClone();copy.Anchor=Anchor?.Clone();return copy;}
         [Newtonsoft.Json.JsonIgnore]
         public string Caption=>string.IsNullOrWhiteSpace(Name)?"HZ-"+Id.Substring(0,6).ToUpperInvariant():Name;
         public void Validate() {
             if(!Guid.TryParseExact(Id,"N",out _)||Name==null||Name.Length>48||Name.Any(char.IsControl)||
                 !Enum.IsDefined(typeof(AuxiliaryFunction),Function)||PermissionLine==null||PermissionLine!=""&&!Guid.TryParseExact(PermissionLine,"N",out _)||ReferenceSignal==null||ReferenceSignal!=""&&!Guid.TryParseExact(ReferenceSignal,"N",out _)||Function==AuxiliaryFunction.RouteDestination&&(Anchor==null||!Train&&!Shunt))throw new InvalidDataException(LocalText.Select("A route destination needs a track position and movement type; check the auxiliary function and line binding.","Ein Fahrstraßenziel benötigt Gleisposition und Fahrart; Hilfstastenfunktion und Streckenzuordnung prüfen."));
+            if(WaypointSignal!=null&&(!Guid.TryParseExact(WaypointSignal,"N",out _)||Function!=AuxiliaryFunction.RouteDestination||PermissionLine!=""))
+                throw new InvalidDataException(LocalText.Select("A waypoint stop needs a signal and a local route destination.","Ein AE-Wendepunkt braucht ein Signal und ein örtliches Fahrstraßenziel."));
             Anchor?.Validate();
         }
         public bool SamePath(AuxiliaryTarget b)=>b!=null&&Id==b.Id&&Function==b.Function&&PermissionLine==b.PermissionLine&&ReferenceSignal==b.ReferenceSignal&&Train==b.Train&&Shunt==b.Shunt&&Reverse==b.Reverse&&
             Anchor?.Segment==b.Anchor?.Segment&&Anchor?.Meters==b.Anchor?.Meters;
-        public bool SameContent(AuxiliaryTarget b)=>SamePath(b)&&Name==b.Name;
+        public bool SameContent(AuxiliaryTarget b)=>SamePath(b)&&Name==b.Name&&WaypointSignal==b.WaypointSignal;
         public MarkerRecord Endpoint(Func<string,MarkerRecord> resolve=null) {
             if(Function!=AuxiliaryFunction.RouteDestination)return null;
             var reference=ReferenceSignal!=""&&resolve!=null?resolve(ReferenceSignal):null;

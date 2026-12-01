@@ -75,6 +75,7 @@ namespace EnusDE.Signaltechnik {
             ElectNumberDisplays();BuildRouteCues();
         }
         void BuildRouteCues() {
+            ReadRearDots();
             routeBlocks.Clear();settingBlocks.Clear();routePoints.Clear();settingPoints.Clear();routeBlockKinds.Clear();routePointKinds.Clear();
             foreach(var run in VisibleRuns) {
                 var kind=PanelRouteStyle.Kind(run);bool valid=kind!=PanelRouteKind.None,setting=IsSetting(run);if(!valid&&!setting)continue;

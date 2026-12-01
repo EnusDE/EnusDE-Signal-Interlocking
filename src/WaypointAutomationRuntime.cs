@@ -432,9 +432,13 @@ namespace EnusDE.Signaltechnik {
                     return WaypointRoutePolicy.ClearApproach(live,signal,world,expected);
                 }
                 double? turnback=null;
-                if(approach.EndsAtTurnback&&approach.TryLocateAhead(source,out double startDistance,WaypointFollowSignalRange)) {
+                if((approach.EndsAtTurnback||IsConfiguredWaypointStop(route.Exit,source.Id))&&approach.TryLocateAhead(source,out double startDistance,WaypointFollowSignalRange)) {
                     double distance=approach.Distance-startDistance;
-                    if(distance>0&&distance<=route.Path.Sum(p=>p.Section.To-p.Section.From)+.02)turnback=distance;
+                    double routeLength=TrainProgressJoin.Length(route.Path);
+                    bool configured=IsConfiguredWaypointStop(route.Exit,source.Id);
+                    if(distance>0&&distance<=routeLength+(configured?.5:.02))turnback=Math.Min(distance,routeLength);
+                    if(turnback.HasValue&&!WaypointRoutePolicy.FitsAtStop(route,Model.ConsistLength.OfCarsStretched(cars),turnback.Value))
+                        throw new InvalidOperationException(LocalText.Select("This train does not fit beyond the points at the waypoint stop.","Dieser Verband passt am AE-Wendepunkt nicht vollständig hinter die Weichen."));
                 }
                 run=engine.RequestWaypoint(route,world,expected,Entry.SettingsSnapshot().Markers.ProtectionWaitSeconds,()=>PrepareRequestedPlan(plan),ProveApproach,turnback);
                 request.WaypointRun=run;

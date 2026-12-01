@@ -184,6 +184,18 @@ namespace EnusDE.Signaltechnik {
                 if(WaypointAutomationEnabled(car))throw new InvalidOperationException(LocalText.Select("Automatic route requests are active for this locomotive.","Diese Lok fragt bereits automatisch Fahrstraßen an."));
                 RequestWaypointRoute(car,WaypointMovementSelection(car));
             }));
+            var stops=desks?.Desks.SelectMany(d=>d.Panel.Tiles).Select(t=>t.Target)
+                .Where(t=>t?.WaypointSignal!=null).GroupBy(t=>t.Id).Select(g=>g.First())
+                .OrderBy(t=>t.Caption,StringComparer.OrdinalIgnoreCase).ToArray()??Array.Empty<AuxiliaryTarget>();
+            if(stops.Length>0) {
+                string stop=null;
+                c.AddSearchChoice(WindowText("AE turnback stop","AE-Wendepunkt"),new[]{WindowText("Choose…","Auswählen …")}
+                    .Concat(stops.Select(t=>t.Caption+" · "+Code(t.WaypointSignal))).ToList(),0,i=>stop=i==0?null:stops[i-1].Id);
+                c.AddButton(WindowText("Use as the next waypoint","Als nächsten Wegpunkt übernehmen"),()=>Run(()=>{
+                    if(stop==null)throw new InvalidOperationException(WindowText("Select a turnback stop first.","Zuerst einen AE-Wendepunkt auswählen."));
+                    ApplyConfiguredWaypointStop(car,stop);
+                }));
+            }
         }
 
         string CarWaypointCaption(Car car) {

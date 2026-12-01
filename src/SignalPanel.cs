@@ -133,6 +133,7 @@ namespace EnusDE.Signaltechnik {
                 value.Blink=!value.Occupied&&VisibleRuns.Any(r=>IsSetting(r)&&r.Route.Switches.Any(s=>s.Node==tile.Reference));
             }
             ReadSymbolRail(tile,ref value);
+            if(!editingWorkspace&&rearDots.TryGetValue((x,y),out int rear))value.RearDots=rear;
             if(tile.Kind==PanelTileKind.LinePermission)return LinePermissionVisual(tile,value);
             return value;
         }

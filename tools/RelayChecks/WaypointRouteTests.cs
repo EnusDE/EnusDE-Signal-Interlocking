@@ -144,5 +144,33 @@ static class WaypointRouteTests {
             !WaypointRoutePolicy.TurnbackProved(true,false,true,80,80)&&
             !WaypointRoutePolicy.TurnbackProved(true,true,false,80,80),
             "native automatic reversal requires the destination position, complete train, standstill and released running points");
+        Check(WaypointRoutePolicy.AtConfiguredStop(backward,atReversal)&&
+            !WaypointRoutePolicy.AtConfiguredStop(backward,Signal("wrong-side","r",70))&&
+            !WaypointRoutePolicy.AtConfiguredStop(backward,Signal("too-early","r",75,reverse:true)),
+            "a configured stop must coincide with the native endpoint in the configured travel direction");
+
+        var oldLeg=new RouteDefinition{Entry="A",Exit="B",Path=new(){Span("first",0,100)},
+            ExitContinuation=new(){Span("gap",0,40),Span("next",0,20)}};
+        var nextLeg=new RouteDefinition{Entry="D",Exit="E",Path=new(){Span("next",20,90)},
+            EntryApproach=new(){Span("next",0,20,true),Span("gap",0,40,true),Span("first",60,100,true)}};
+        Check(TrainProgressJoin.Offset(oldLeg,true,nextLeg)==160&&TrainProgressJoin.Offset(oldLeg,false,nextLeg)==160,
+            "matching verified exit continuation and following approach translate the same forward join across the diagram boundary");
+        nextLeg.EntryApproach=null;nextLeg.Path[0].Reverse=true;
+        Check(TrainProgressJoin.Offset(oldLeg,true,nextLeg)==null,"an opposite or unverified following path supplies no forward progress proof");
+
+        var rear=new TrainRear{Segment="gap",Meters=30,Reverse=true};
+        var coordinate=TrainRearDiagram.Fraction(new[]{Span("first",0,50),Span("gap",0,50,true)},rear);
+        Check(rear.Valid&&coordinate.HasValue&&Math.Abs(coordinate.Value-.7)<.001&&TrainRearDiagram.FieldIndex(6,coordinate.Value)==4&&
+            TrainRearDiagram.Fraction(new[]{Span("unrelated",0,100)},rear)==null,
+            "rear dots use the real directed detector distance and only a matching drawn section");
+
+        var turnRoute=new RouteDefinition{Path=new(){Span("rail",0,100)},Switches=new(){
+            new RouteSwitch{Node="P1",Protection=new(){new TrackSection{Segment="rail",From=20,To=55}}}}};
+        Check(WaypointRoutePolicy.FitsAtStop(turnRoute,25,90)&&!WaypointRoutePolicy.FitsAtStop(turnRoute,35,90)&&
+            !WaypointRoutePolicy.FitsAtStop(turnRoute,double.NaN,90),"the configured stop checks the native consist length against the protected end of the last running point");
+        var target=new AuxiliaryTarget{Anchor=At("rail",90),WaypointSignal=Guid.NewGuid().ToString("N")};
+        target.Validate();
+        Check(target.Clone().WaypointSignal==target.WaypointSignal&&target.SameContent(target.Clone()),
+            "a fixed stop retains its governing signal through the normal auxiliary-target copy");
     }
 }

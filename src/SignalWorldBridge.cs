@@ -11,7 +11,7 @@ using Game.State;
 using UnityEngine;
 
 namespace EnusDE.Signaltechnik {
-    public sealed partial class SignalWorldBridge : IInterlockingWorld,ISectionalWorld,ISwitchFeedbackWorld,ITrainStopWorld,IRequestDiagnosticWorld,IVehicleOccupancyWorld,IDisposable {
+    public sealed partial class SignalWorldBridge : IInterlockingWorld,ISectionalWorld,ITrainTrackingWorld,ISwitchFeedbackWorld,ITrainStopWorld,IRequestDiagnosticWorld,IVehicleOccupancyWorld,IDisposable {
         readonly SignalRuntime owner;
         readonly Transform parent;
         readonly Dictionary<string,TrackSpan> spans=new Dictionary<string,TrackSpan>();
@@ -217,19 +217,82 @@ namespace EnusDE.Signaltechnik {
                 cars=connected.Keys.OrderBy(id=>id,StringComparer.Ordinal).ToArray();return cars.Length>0;
             }catch{return false;}
         }
-        public bool TrainProgress(RouteDefinition route,string[] cars,out double head,out double tail) {
-            head=double.NaN;tail=double.NaN;if(cars==null||cars.Length==0||cars.Length>256)return false;
-            var known=new HashSet<string>(cars);double high=double.NegativeInfinity,low=double.PositiveInfinity;bool complete=true,identity=true;
+        public bool TrainProgress(RouteDefinition route,string[] cars,out double head,out double tail)=>
+            TrainProgress(route,cars,Array.Empty<RouteDefinition>(),out head,out tail,out _);
+
+        public bool TrainProgress(RouteDefinition route,string[] cars,IReadOnlyList<RouteDefinition> onwards,out double head,out double tail,out TrainRear rear) {
+            head=double.NaN;tail=double.NaN;rear=null;
+            if(cars==null||cars.Length==0||cars.Length>256||TrainController.Shared==null)return false;
             try {
-                bool continuation=route.ExitContinuation!=null&&route.ProgressTopology!=null&&Topology(route.ExitContinuation.Select(p=>p.Section))==route.ProgressTopology;
-                foreach(string id in cars) {
-                    Model.Car car;if(!TrainController.Shared.TryGetCarForId(id,out car)||car==null||car.IsDerailed){complete=identity=false;continue;}
-                    foreach(var end in new[]{Model.Car.LogicalEnd.A,Model.Car.LogicalEnd.B}){var neighbor=car.CoupledTo(end);if(neighbor!=null&&!known.Contains(neighbor.id))complete=identity=false;}
-                    foreach(var at in new[]{car.LocationA,car.LocationB}){double progress;if(!Progress(route,at,out progress,continuation)){complete=false;continue;}high=Math.Max(high,progress);low=Math.Min(low,progress);}
+                if(!TrainController.Shared.TryGetCarForId(cars[0],out var first)||first==null)return false;
+                var consist=AutomationNative.Consist(first);
+                if(consist.Length!=cars.Length||!new HashSet<string>(cars,StringComparer.Ordinal).SetEquals(consist.Select(car=>car.id)))return false;
+                bool continuation=VerifiedProgressContinuation(route);
+                bool testedFollowing=false;
+                RouteDefinition following=null;
+                double followingOffset=0;
+                IReadOnlyList<DirectedRouteSection> connector=null;
+                double length=TrainProgressJoin.Length(route.Path);
+                bool followingContinuation=false;
+                double high=double.NegativeInfinity,low=double.PositiveInfinity;
+                bool complete=true;
+                TrainRear last=null;
+                foreach(var car in consist)foreach(var at in new[]{car.LocationA,car.LocationB}) {
+                    if(!at.IsValid){complete=false;continue;}
+                    var canonical=at.WithEnd(TrackSegment.End.A);
+                    string segment=canonical.segment.id;double meters=canonical.distance;
+                    bool located=TrainProgressJoin.Locate(route,continuation,segment,meters,out double progress,out bool reverse);
+                    if(!located&&!testedFollowing) {
+                        testedFollowing=true;
+                        var links=onwards.Where(next=>next.Path?.Count is >0&&!TrainProgressJoin.Overlap(route,next)&&PathValid(next)&&next.Switches.Where(p=>p.FlankOf==null)
+                                .All(p=>SwitchPosition(p.Node,out bool thrown)&&thrown==p.Thrown))
+                            .Select(next=>(Route:next,Join:ProgressJoin(route,continuation,next))).Where(next=>next.Join.Offset.HasValue).Take(2).ToArray();
+                        if(links.Length==1) {
+                            following=links[0].Route;followingOffset=links[0].Join.Offset.Value;connector=links[0].Join.Connector;
+                            followingContinuation=VerifiedProgressContinuation(following);
+                        }
+                    }
+                    if(!located&&TrainProgressJoin.LocateConnector(connector,segment,meters,out progress,out reverse)) {
+                        located=true;
+                        progress+=length;
+                    }
+                    if(following!=null&&TrainProgressJoin.Locate(following,followingContinuation,segment,meters,out var nextProgress,out bool nextReverse)) {
+                        nextProgress+=followingOffset;
+                        if(nextProgress>=length-.01) {
+                            if(located&&(Math.Abs(progress-nextProgress)>.01||reverse!=nextReverse)){complete=false;continue;}
+                            located=true;progress=nextProgress;reverse=nextReverse;
+                        }
+                    }
+                    if(!located){complete=false;continue;}
+                    high=Math.Max(high,progress);
+                    if(progress<low){low=progress;last=new TrainRear{Segment=segment,Meters=meters,Reverse=reverse};}
                 }
-                if(identity&&!double.IsNegativeInfinity(high))head=high;if(complete&&!double.IsPositiveInfinity(low))tail=low;
-                return complete&&!double.IsNaN(tail);
+                if(!double.IsNegativeInfinity(high))head=high;
+                if(!complete||last==null)return false;
+                tail=low;rear=last;
+                return true;
             }catch{return false;}
+        }
+        static bool VerifiedProgressContinuation(RouteDefinition route)=>route.ExitContinuation!=null&&route.ProgressTopology!=null&&
+            Topology(route.ExitContinuation.Select(p=>p.Section))==route.ProgressTopology;
+
+        (double? Offset,IReadOnlyList<DirectedRouteSection> Connector) ProgressJoin(RouteDefinition previous,bool continuation,RouteDefinition next) {
+            double? stored=TrainProgressJoin.Offset(previous,continuation,next);
+            if(stored.HasValue)return (stored,null);
+            var exit=owner.RouteEndpoint(previous.Exit);
+            var entry=owner.Object(next.Entry);
+            if(exit==null||entry==null)return (null,null);
+            // Read only. Accept an intervening point only when one of the checked leg paths contains it.
+            var from=Location(exit);
+            var to=Location(entry);
+            if(!Graph.Shared.TryGetDistanceBetweenSameRoute(from,to,out float distance)||distance<.01f||distance>2000)return (null,null);
+            try {
+                Walk(from,distance,out var points,out var finish,out var connector,true);
+                if(finish.end!=to.end||!finish.WithEnd(TrackSegment.End.A).Equals(to.WithEnd(TrackSegment.End.A),.02f)||
+                    points.Any(p=>!previous.Switches.Concat(next.Switches).Any(s=>s.FlankOf==null&&s.Node==p.Node&&s.Thrown==p.Thrown)))
+                    return (null,null);
+                return (TrainProgressJoin.Length(previous.Path)+TrainProgressJoin.Length(connector),connector);
+            }catch(InvalidOperationException){return (null,null);}
         }
         bool Progress(RouteDefinition route,Location at,out double progress,bool continuation=false) {
             progress=0;if(at.segment==null)return false;var canonical=at.WithEnd(TrackSegment.End.A);

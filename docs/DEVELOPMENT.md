@@ -1,4 +1,16 @@
-# Development status — 0.7.80
+# Development status — 0.7.81
+
+The host verifies the connected consist and projects both ends of each vehicle on the current directed route. For a unique, compatible and admitted following leg assigned to the same consist, the measured positions can continue beyond the old route. Loss of position suspends rear-based release and hides the rear dot. Physical occupancy and normal release checks remain authoritative. The diagram shows confirmed rear positions on measured fields or uniquely drawn GFM sections. The circuit drawing is schematic. Train movement uses red and shunting uses white.
+
+An auxiliary route destination can be linked to a local governing signal as an **AE turnback stop**. It appears as a small diamond. Set the native waypoint on the stop, or use **Signalling → AE turnback stop → Use as the next waypoint** while stopped on a directed waypoint approach that already reaches it. The player supplies the onward waypoint after the stop. The existing native reversal guard applies to a still-running multi-phase waypoint. The route checks consist length at the stop and keeps the points locked until the measured rear clears them.
+
+## Deutsch
+
+Der rote beziehungsweise weiße Punkt zeigt das gemessene Verbandsende bei Zugfahrt beziehungsweise Rangieren. In einem eindeutig gezeichneten GFM-Abschnitt ist seine Lage auf der Tafel schematisch. Bei fehlender Messung erscheint **Zugschluss unbekannt**. Der Verschluss bleibt bis zur regulären Freiprüfung bestehen.
+
+Im Feldeditor ein örtliches **Hilfsziel** mit Gleisposition und Fahrart anlegen und unter **AE-Wendepunkt · zuständiges Signal** das führende eigene Signal zuordnen. In der Lokinfo unter **Signaltechnik** kannst du den Wendepunkt aus einem bereits erkannten Wegpunktfahrweg übernehmen, während der Zug steht. Für die Fahrt nach dem Halt setzt du den nächsten Wegpunkt. Im Spiel prüfen, ob der Punkt auf dem Übergang zwischen Fahrstraßen sichtbar bleibt und die Weiche erst nach dem tatsächlichen Zugschluss freigegeben wird.
+
+# Previous development status — 0.7.80
 
 Waypoint departures at exit or block signals require the configured next leg and the usual direction permission. A local auxiliary button cannot stand in for the required line destination. The actual path is checked for configured line overlap even when both endpoint fields belong to the same interlocking.
 

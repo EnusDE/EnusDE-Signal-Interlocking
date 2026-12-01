@@ -11,6 +11,25 @@ namespace EnusDE.Signaltechnik {
         public static bool TurnbackProved(bool stopped,bool wholeTrainTracked,bool pointsReleased,double head,double stopDistance)=>
             stopped&&wholeTrainTracked&&pointsReleased&&stopDistance>0&&head>=stopDistance-.5;
 
+        public static bool AtConfiguredStop(WaypointApproach approach,MarkerRecord stop) =>
+            approach!=null&&stop?.Anchor!=null&&approach.TryLocate(stop.Anchor.Segment,stop.Anchor.Meters,out double at,out bool reverse)&&
+            reverse==stop.FacingReverse&&approach.Distance-at<=.5;
+
+        public static bool FitsAtStop(RouteDefinition route,double trainLength,double headDistance) {
+            if(!(trainLength>0)||double.IsInfinity(trainLength)||headDistance<=0)return false;
+            var points=route.Switches.Where(p=>p.FlankOf==null).ToArray();
+            if(points.Length==0)return true;
+            double distance=0,last=0;
+            foreach(var piece in route.Path) {
+                foreach(var point in points)foreach(var guard in point.Protection.Where(piece.Section.Overlaps)) {
+                    double far=piece.Reverse?piece.Section.To-Math.Max(piece.Section.From,guard.From):Math.Min(piece.Section.To,guard.To)-piece.Section.From;
+                    last=Math.Max(last,distance+far);
+                }
+                distance+=piece.Section.To-piece.Section.From;
+            }
+            return headDistance-trainLength>last+.5;
+        }
+
         public static bool ClearApproach(WaypointApproach approach,MarkerRecord start,IVehicleOccupancyWorld world,string[] expected) {
             if(world==null||expected==null||expected.Length==0||!approach.TryLocateAhead(start,out double remaining,6000))return false;
             foreach(var piece in approach.Sections) {

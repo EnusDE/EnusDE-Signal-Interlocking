@@ -39,6 +39,8 @@ namespace EnusDE.Signaltechnik {
             var auxiliary=!shunting&&(WaypointLeavesStation(source,false)||WaypointLinePolicy.IsLineDeparture(desks.FreeLines,source.Id))?
                 WaypointLinePolicy.ArrivalTargets(desks.FreeLines,source.Id).Distinct().Where(id=>BoundLineTarget(id)==null).Select(AuxiliaryEndpoint).Where(s=>s!=null):
                 WaypointAuxiliaries(station);
+            auxiliary=auxiliary.Where(a=>!auxiliaryTargets.TryGetValue(a.Id,out var setting)||setting.WaypointSignal==null||
+                setting.WaypointSignal==signal&&WaypointRoutePolicy.AtConfiguredStop(approach,a));
             var target=WaypointRoutePolicy.Destination(approach,source,SignalObjects,auxiliary,shunting,s=>!IgnoreOwnSignal(s.Id));
             if(target==null)throw new InvalidOperationException(approach.EndsAtTurnback?
                 LocalText.Select("The planned reversal comes before a reachable route destination. Set the waypoint so the entire train can reach the destination and clear the points.","Der geplante Richtungswechsel liegt vor einem erreichbaren Fahrstraßenziel. Wegpunkt so setzen, dass der gesamte Zug das Ziel erreicht und die Weichen freifährt."):
@@ -47,6 +49,36 @@ namespace EnusDE.Signaltechnik {
             if(!AuxiliaryTarget.IsEndpoint(target)&&OperatingState(target.Id)!=SignalOperatingState.Active)
                 throw new InvalidOperationException(LocalText.Select("The next destination signal is unavailable.","Das nächste Zielsignal ist nicht verfügbar."));
             return target;
+        }
+        bool IsConfiguredWaypointStop(string id,string signal)=>auxiliaryTargets.TryGetValue(id,out var target)&&target.WaypointSignal==signal;
+
+        internal void ApplyConfiguredWaypointStop(Model.Car car,string id) {
+            RequireWaypointReady(car);
+            var endpoint=AuxiliaryEndpoint(id);
+            if(endpoint==null||!auxiliaryTargets.TryGetValue(id,out var target)||target.WaypointSignal==null||BoundLineTarget(id)!=null||
+                !ButtonSignal(target.WaypointSignal))
+                throw new InvalidOperationException(WindowText("The selected turnback stop or signal is unavailable.","Der gewählte Wendepunkt oder sein Signal ist nicht verfügbar."));
+            var cars=AutomationNative.Consist(car);
+            var ids=cars.Select(c=>c.id).ToArray();
+            if(!world.TrainStopped(ids)||!WaypointAutomationEnabled(car)||!AutomationNative.HasUniqueWaypointDriver(car,cars)||
+                engine.Active.Any(r=>(r.Entered||r.Permitted)&&(r.TrainCars??r.ExpectedWaypointCars)?.Contains(car.id)==true))
+                throw new InvalidOperationException(WindowText("Stop the train clear of its previous route and enable waypoint automation first.","Zuerst den Zug außerhalb der vorherigen Fahrstraße zum Stillstand bringen und die Wegpunkt-Automatik einschalten."));
+            var intent=AutomationNative.Intent(car);
+            if(!AutomationNative.TryWaypointApproach(car,intent,out var approach,out var reason))
+                throw new InvalidOperationException(reason??WindowText("Set an active waypoint past the turnback stop first.","Zuerst einen aktiven Wegpunkt hinter dem Wendepunkt setzen."));
+            var next=approach.NextSignal(SignalObjects.Where(s=>!s.Planned&&(s.Kind==MarkerRecord.Main||s.Kind==MarkerRecord.Shunt)&&!IgnoreOwnSignal(s.Id)),WaypointFirstSignalRange);
+            var role=WaypointMovementSelection(car);
+            if(next?.Id!=target.WaypointSignal||!approach.TryLocateAhead(next,out double start,WaypointFirstSignalRange)||
+                !approach.TryLocate(endpoint.Anchor.Segment,endpoint.Anchor.Meters,out double stop,out bool reverse)||
+                reverse!=endpoint.FacingReverse||stop<=start+.02||role==MovementRole.Train&&!target.Train||role==MovementRole.Shunt&&!target.Shunt)
+                throw new InvalidOperationException(WindowText("The current directed waypoint path must reach the stop after its next governing signal in the selected movement type.","Der aktuelle Wegpunktfahrweg muss nach seinem nächsten zuständigen Signal bis zum Wendepunkt in der gewählten Fahrart führen."));
+            if(engine.ForSignal(next.Id)?.Permitted==true)
+                throw new InvalidOperationException(WindowText("Wait for the route at the governing signal to be released before changing the waypoint.","Vor dem Ändern des Wegpunkts die Auflösung der Fahrstraße am zuständigen Signal abwarten."));
+            if(!AutomationNative.SetVerifiedWaypoint(car,intent,SignalWorldBridge.Location(endpoint)))
+                throw new InvalidOperationException(WindowText("The Auto Engineer did not accept the selected stop. Check its current waypoint.","Der Auto Engineer hat den Wendepunkt nicht übernommen. Aktuellen Wegpunkt prüfen."));
+            if(role==MovementRole.Unassigned&&target.Shunt&&!target.Train)SetWaypointMovement(car,MovementRole.Shunt);
+            var duty=GetWaypointDuty(car);
+            SetWaypointStatus(car.id,duty,"turnback_selected",target.Caption+" · "+WindowText("Turnback stop sent to the Auto Engineer.","Wendepunkt an den Auto Engineer übergeben."),next);
         }
         bool WaypointLeavesStation(MarkerRecord source,bool shunting) {
             var role=SignalRolePolicy.Current(desks,source.Id);

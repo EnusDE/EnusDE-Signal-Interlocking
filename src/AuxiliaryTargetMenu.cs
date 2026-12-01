@@ -13,6 +13,7 @@ namespace EnusDE.Signaltechnik {
         bool targetReverseInput,targetTrainInput=true,targetShuntInput;
         AuxiliaryFunction targetFunctionInput;
         string targetPermissionLineInput="",targetReferenceInput="";
+        string targetWaypointSignalInput;
         bool targetTechnical;
 
         internal MarkerRecord AuxiliaryEndpoint(string id) {
@@ -52,7 +53,11 @@ namespace EnusDE.Signaltechnik {
             var replacement=AuxiliaryTarget.Index(after.Tiles.Concat(otherTiles??Enumerable.Empty<PanelTile>()));
             foreach(var old in before.Tiles.Select(t=>t.Target).Where(t=>t!=null)) {
                 replacement.TryGetValue(old.Id,out var next);
-                if(old.SamePath(next))continue;
+                if(old.SamePath(next)) {
+                    if(old.WaypointSignal!=next.WaypointSignal&&engine.Active.Any(r=>r.Route.Exit==old.Id))
+                        throw new InvalidOperationException(WindowText("Release the active route before changing its waypoint stop.","Aktive Fahrstraße vor Änderung ihres AE-Wendepunkts auflösen."));
+                    continue;
+                }
                 CheckLineConfigurationChange(Array.Empty<string>(),targets:new[]{old.Id});
                 var used=desks.FreeLines.Where(l=>LineSignalGroups.All(l).Contains(old.Id)).Select(l=>l.Code).ToArray();
                 if(used.Length>0)throw new InvalidOperationException(WindowText("This destination is still a line endpoint. Remove that endpoint binding before changing its function or path: ","Dieses Ziel ist noch Streckenendpunkt. Vor Änderung seiner Funktion oder seines Fahrwegs diese Endpunktzuordnung lösen: ")+string.Join(", ",used));
@@ -78,6 +83,7 @@ namespace EnusDE.Signaltechnik {
             targetShuntInput=tile.Target?.Shunt??false;
             targetFunctionInput=tile.Target?.Function??AuxiliaryFunction.RouteDestination;
             targetPermissionLineInput=tile.Target?.PermissionLine??"";
+            targetWaypointSignalInput=tile.Target?.WaypointSignal;
         }
 
         void BuildAuxiliaryEditor(UIPanelBuilder c,PanelDraftBinding binding) {
@@ -101,6 +107,17 @@ namespace EnusDE.Signaltechnik {
                 if(active!=null)c.AddLabel(active.Error??(active.Line.Code+" · "+LineStationCode(active.Station)+" → "+LineStationCode(active.Direction==1?active.Line.StationB:active.Line.StationA)));
             }
             BuildAuxiliarySetup(c,binding,embedded);
+            if(!CurrentDesk.IsMaster&&targetPermissionLineInput=="") {
+                var signals=SignalObjects.Where(s=>!s.Planned&&(s.Kind==MarkerRecord.Main||s.Kind==MarkerRecord.Shunt)&&SignalStation(s.Id)?.Id==deskId)
+                    .OrderBy(s=>s.DisplayTitle,StringComparer.OrdinalIgnoreCase).ToArray();
+                c.AddSearchChoice(WindowText("AE turnback stop · governing signal","AE-Wendepunkt · zuständiges Signal"),
+                    new[]{WindowText("None","Keines")}.Concat(signals.Select(s=>s.DisplayTitle)).ToList(),
+                    Array.FindIndex(signals,s=>s.Id==targetWaypointSignalInput)+1,i=>binding.Do(()=>{targetWaypointSignalInput=i==0?null:signals[i-1].Id;RefreshWorkspaceFields();}));
+                if(targetWaypointSignalInput!=null&&targetSegmentInput!="")c.AddField(WindowText("Physical stop position","Gleisposition des Wendepunkts"),
+                    targetSegmentInput+" · "+targetMetersInput+" m");
+                c.AddContextHelp(WindowText("Use this turnback stop","Diesen Wendepunkt anfahren"),
+                    WindowText("Set the Auto Engineer waypoint at the physical position of this destination. The linked signal must govern the approach. At a reversal, the train must fit beyond the points.","Setze den Wegpunkt des Auto Engineer an die Gleisposition dieses Ziels. Das zugeordnete Signal muss die Anfahrt führen. Beim Wenden muss der Verband vollständig hinter die Weichen passen."));
+            }
             c.AddLabel(embedded?"Reines Rangierziel für Fahrten aus der Gegenrichtung. Gleisposition und Anfahrt unten prüfen.":"Zugziel und Rangierziel können denselben Gleispunkt verwenden. Zugziel links, Rangierziel rechts; die gewählte Fahrart kommt vom Startsignal.");
             c.AddLabel(embedded?"Goldener Rand und Z kennzeichnen die Hilfszieltaste. Ihr Pfeil folgt automatisch der Gegenrichtung des Rangiersignals. Spiegeln versetzt beide Schirme gemeinsam.":"Goldener Rand und Z markieren reine Zieltasten. Drehen richtet den Pfeil im Gleisbild aus, Spiegeln versetzt den Schirm auf die andere Gleisseite.");
             if(lastAuxiliaryScope==scope&&auxiliarySegment!="")
@@ -150,7 +167,7 @@ namespace EnusDE.Signaltechnik {
 
         void SaveAuxiliaryTarget(PanelTile tile) {
             if(tile.Kind==PanelTileKind.AuxiliaryTarget&&targetFunctionInput==AuxiliaryFunction.LinePermission) {
-                var permission=tile.Target??new AuxiliaryTarget();permission.Name=tile.Label.Trim();permission.Function=AuxiliaryFunction.LinePermission;permission.PermissionLine=targetPermissionLineInput;permission.Validate();tile.Target=permission;return;
+                var permission=tile.Target??new AuxiliaryTarget();permission.Name=tile.Label.Trim();permission.Function=AuxiliaryFunction.LinePermission;permission.PermissionLine=targetPermissionLineInput;permission.WaypointSignal=null;permission.Validate();tile.Target=permission;return;
             }
             string assignedLine=targetPermissionLineInput;
             if(assignedLine==""&&tile.Target!=null)assignedLine=BoundLineTarget(tile.Target.Id)?.Line?.Id??"";
@@ -177,6 +194,15 @@ namespace EnusDE.Signaltechnik {
             target.Function=AuxiliaryFunction.RouteDestination;target.PermissionLine=targetPermissionLineInput;
             target.Train=tile.Kind==PanelTileKind.Signal?false:targetTrainInput;
             target.Shunt=tile.Kind==PanelTileKind.Signal?true:targetShuntInput;
+            target.WaypointSignal=assignedLine==""?targetWaypointSignalInput:null;
+            if(target.WaypointSignal!=null) {
+                var signal=Object(target.WaypointSignal);
+                var owner=SignalStation(target.WaypointSignal);
+                if(owner==null||!CurrentDesk.IsMaster&&owner.Id!=deskId||signal==null||signal.Planned||
+                    !(target.Train&&(SignalCatalogue.Supports(signal,false,false)||SignalCatalogue.Supports(signal,false,true)))&&
+                    !(target.Shunt&&SignalCatalogue.Supports(signal,true,false)))
+                    throw new InvalidOperationException(WindowText("Choose a local governing signal that supports the movement to this stop.","Wähle ein zuständiges örtliches Signal, das die Fahrart zu diesem Wendepunkt freigeben kann."));
+            }
             target.Validate();
             tile.Target=target;
         }

@@ -22,6 +22,7 @@ namespace EnusDE.Signaltechnik {
         public Dictionary<int,Color> PortColors;
         public Color MiddleRail;
         public string Boundary,OtherBoundary;
+        public int RearDots;
     }
     // One input surface and bounded mesh chunks. No GameObject for every grid cell.
     public sealed class PanelView : MaskableGraphic,IPointerClickHandler,IScrollHandler,IInitializePotentialDragHandler,IBeginDragHandler,IDragHandler,IEndDragHandler,IPointerMoveHandler,IPointerExitHandler {
@@ -465,6 +466,22 @@ PlaceSignalCaption(second,item,true);
                         Dot(vh,head+new Vector2(-3*zoom,-3*zoom),Mathf.Max(1.2f,2*zoom),state.Lamp);
                         Dot(vh,head+new Vector2(3*zoom,3*zoom),Mathf.Max(1.2f,2*zoom),state.AlternateLamp);
                     } else SignalGlyph(vh,new Vector2(x,y),SignalCellLayout.MainDirection(tile),state.ShuntOnly,false,state.Lamp,state.Rail,zoom,tile.Mirror,invalid:state.Invalid,identification:state.Identification);
+                }
+                if(state.RearDots!=0&&zoom>=.2f) {
+                    float radius=Mathf.Max(2,3.8f*zoom);
+                    for(int i=0;i<2;i++)if((state.RearDots&(1<<i))!=0) {
+                        float offset=state.RearDots==3?(i==0?-radius:radius):0;
+                        var mark=new Vector2(x+offset,y+sy*.16f);
+                        Dot(vh,mark,radius+1,new Color(.02f,.04f,.05f));
+                        Dot(vh,mark,radius,i==0?new Color(1,.17f,.12f):Color.white);
+                    }
+                }
+                if(tile.Target?.WaypointSignal!=null&&zoom>=.45f) {
+                    var mark=new Vector2(x,y-sy*.29f);
+                    var ink=new Color(.91f,.69f,.25f);
+                    float r=Mathf.Max(2,3.8f*zoom);
+                    var a=mark+Vector2.left*r;var b=mark+Vector2.up*r;var c=mark+Vector2.right*r;var d=mark+Vector2.down*r;
+                    Line(vh,a,b,1.3f,ink);Line(vh,b,c,1.3f,ink);Line(vh,c,d,1.3f,ink);Line(vh,d,a,1.3f,ink);
                 }
             }
         }

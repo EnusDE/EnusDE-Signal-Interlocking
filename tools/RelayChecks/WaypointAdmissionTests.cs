@@ -25,15 +25,26 @@ public static class WaypointAdmissionTests {
         public bool SetSwitch(string id,bool thrown){PointCommands++;PointThrown=thrown;return true;}
     }
 
-    sealed class SectionalWorld:World,ISectionalWorld,IVehicleOccupancyWorld,ITrainStopWorld {
+    sealed class SectionalWorld:World,ISectionalWorld,IVehicleOccupancyWorld,ITrainStopWorld,ITrainTrackingWorld {
         public string[] Approaching={"engine","wagon"};
         public string[] DestinationCars=Array.Empty<string>();
         public string[] ApproachCars=Array.Empty<string>();
         public double Head=-3;
         public double Tail=-20;
         public bool Stopped;
+        public bool TestHandoff;
+        public int FollowingProofs;
         public bool CaptureTrain(RouteDefinition route,out string[] cars){cars=Approaching;return cars!=null;}
         public bool TrainProgress(RouteDefinition route,string[] cars,out double head,out double tail){head=Head;tail=Tail;return !double.IsNaN(Head);}
+        public bool TrainProgress(RouteDefinition route,string[] cars,IReadOnlyList<RouteDefinition> onwards,out double head,out double tail,out TrainRear rear) {
+            rear=null;
+            if(!TestHandoff)return TrainProgress(route,cars,out head,out tail);
+            if(route.Code=="T2"){head=-5;tail=-20;return true;}
+            FollowingProofs=onwards.Count;
+            if(double.IsNaN(Head)||Tail>100&&onwards.Count!=1){head=tail=double.NaN;return false;}
+            head=Head;tail=Tail;rear=new TrainRear{Segment=Tail>100?"following":"target",Meters=Tail>100?Tail-100:Tail};
+            return true;
+        }
         public bool TrainStopped(string[] cars)=>Stopped;
         public TrackOccupancy SectionWithCars(TrackSection section,out string[] cars) {
             var occupancy=Occupancy(section);
@@ -178,5 +189,30 @@ public static class WaypointAdmissionTests {
         Check(existing.Permitted&&Rejected<RouteConflictException>(()=>engine.RequestWaypoint(Route(),world,cars))&&
             ReferenceEquals(engine.Active.Single(),existing)&&existing.Permitted,
             "a conflicting waypoint request leaves the already cleared manual shunt intact");
+
+        engine=new InterlockingEngine();
+        world=new SectionalWorld{TestHandoff=true};
+        var first=engine.RequestWaypoint(Route(withPoint:true),world,cars,15,null,()=>true);
+        var next=Route();
+        next.Code="T2";next.Entry="B";next.Exit="C";
+        next.Path[0].Section.Segment="following";next.Sections[0].Segment="following";next.Approach[0].Segment="following-approach";
+        engine.RequestWaypoint(next,world,cars,15,null,()=>true);
+        Tick(engine,world);
+        world.Head=45;world.Tail=15;
+        engine.Tick(world);
+        Check(first.Entered&&first.Rear?.Meters==15&&world.FollowingProofs==1&&engine.Locked("P1",false),
+            "a ready following route for the same consist is the only candidate for handing its measured progress forward");
+        world.Head=double.NaN;
+        Tick(engine,world);
+        Check(first.Rear==null&&first.RearUnknown&&!first.HeadKnown&&engine.Locked("P1",false)&&first.Stage==RouteStage.Running,
+            "a temporary missing position removes the dot and keeps the original route locked without poisoning later tracking");
+        world.Head=146;world.Tail=118;
+        engine.Tick(world);
+        Check(first.Rear?.Segment=="following"&&first.Rear.Meters==18&&engine.Locked("P1",false),
+            "after recovery the dot is on the measured next route while one clear check cannot release the old point");
+        engine.Tick(world);
+        Check(!engine.Locked("P1",false),"the joined measurement releases the running point after its two clear proofs");
+        engine.Tick(world);
+        Check(!engine.Active.Contains(first),"the outgoing route finishes once the remaining protected sections have also been checked twice");
     }
 }

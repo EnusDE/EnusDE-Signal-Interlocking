@@ -70,6 +70,19 @@ namespace EnusDE.Signaltechnik {
         public static bool IsFixedWaypoint(OrderWaypoint? waypoint)=>waypoint.HasValue&&
             !waypoint.Value.WantsCouple&&!string.IsNullOrEmpty(waypoint.Value.LocationString);
 
+        internal static bool SetVerifiedWaypoint(Car car,AutomationIntent intent,Location destination) {
+            var planner=(car as BaseLocomotive)?.AutoEngineerPlanner;
+            if(!destination.IsValid||!TryOrders(planner,out var current)||!current.Enabled||
+                current.Mode!=Game.Messages.AutoEngineerMode.Waypoint||!IsFixedWaypoint(current.Waypoint)||
+                OrderSignature(current)!=intent.Signature)return false;
+            string token=destination.segment.id+"|"+(destination.EndIsA?"a":"b")+"|"+
+                destination.distance.ToString("R",System.Globalization.CultureInfo.InvariantCulture);
+            if(!Graph.Shared.TryResolveLocation(token,out var decoded)||!decoded.Equals(destination,.01f))return false;
+            var command=new Game.Messages.AutoEngineerCommand(car.id,current.Mode,current.Forward,current.MaxSpeedMph,null,new OrderWaypoint(token,null));
+            planner.HandleCommand(command,null);
+            return true;
+        }
+
         public static AutomationIntent Intent(Car locomotive,bool allowPausedWaypoint=false) {
             var planner=(locomotive as BaseLocomotive)?.AutoEngineerPlanner;
             if(planner==null)return new AutomationIntent{Mode=AutomationDrivingMode.Manual,Signature="manual"};

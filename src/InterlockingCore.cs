@@ -92,6 +92,9 @@ namespace EnusDE.Signaltechnik {
         bool CaptureTrain(RouteDefinition route,out string[] cars);
         bool TrainProgress(RouteDefinition route,string[] cars,out double head,out double tail);
     }
+    public interface ITrainTrackingWorld {
+        bool TrainProgress(RouteDefinition route,string[] cars,IReadOnlyList<RouteDefinition> onwards,out double head,out double tail,out TrainRear rear);
+    }
     public interface IVehicleOccupancyWorld {TrackOccupancy SectionWithCars(TrackSection section,out string[] cars);}
     public interface ISwitchFeedbackWorld {bool SwitchSettled(string node,bool thrown,out string detail);}
     public interface ITrainStopWorld {bool TrainStopped(string[] cars);}
@@ -117,6 +120,8 @@ namespace EnusDE.Signaltechnik {
         [JsonIgnore] internal bool WaypointReservedAhead;
         [JsonIgnore] internal double? WaypointTurnbackDistance;
         public double? TailProgress;
+        public TrainRear Rear;
+        public bool RearUnknown;
         public bool HeadKnown;
         public string NumberPassageNumber;
         public string FaultReason;
@@ -191,6 +196,8 @@ namespace EnusDE.Signaltechnik {
             var done=new List<string>();
             foreach(var run in active.Values.ToArray()) {
                 if(!active.ContainsKey(run.Route.Id))continue;
+                run.Rear=null;
+                run.RearUnknown=run.Entered;
                 try {
                     if(run.ReleaseSelection!=null){if(ProcessRelease(run,world))done.Add(run.Route.Id);continue;}
                     if(run.Stage==RouteStage.WaitingProtection){ContinueWithdrawal(run,world);continue;}
@@ -205,14 +212,13 @@ namespace EnusDE.Signaltechnik {
                     double head=double.NaN,tail=double.NaN;bool progress=false;var sectional=world as ISectionalWorld;
                     if(sectional!=null&&run.Route.Path!=null) {
                         if(run.TrainCars==null&&run.WaypointReservedAhead) {
-                            progress=sectional.TrainProgress(run.Route,run.ExpectedWaypointCars,out head,out tail);
+                            progress=ReadTrainProgress(run,sectional,run.ExpectedWaypointCars,out head,out tail);
                             if(head>=0)run.TrainCars=run.ExpectedWaypointCars;
                         } else {
                             if(run.TrainCars==null){string[] cars;if(sectional.CaptureTrain(run.Route,out cars))run.TrainCars=cars;}
-                            if(run.TrainCars!=null)progress=sectional.TrainProgress(run.Route,run.TrainCars,out head,out tail);
+                            if(run.TrainCars!=null)progress=ReadTrainProgress(run,sectional,run.TrainCars,out head,out tail);
                         }
                         run.HeadKnown=!double.IsNaN(head);
-                        if(run.TrainCars!=null&&!run.HeadKnown)throw new InvalidOperationException("Zuordnung oder Position des eingefahrenen Zuges nicht mehr sicher lesbar.");
                         run.TailProgress=progress?(double?)tail:null;
                         double offset=Math.Max(.1,Math.Min(SignalPassageMeters,run.Route.Path.Sum(p=>p.Section.To-p.Section.From)/2));
                         if(world is ISignalPassageWorld passage)offset=passage.EntryPassageOffset(run.Route,offset);
@@ -226,6 +232,7 @@ namespace EnusDE.Signaltechnik {
                         var beyond=Read(via.Downstream,world);if(beyond==TrackOccupancy.Unknown)throw new InvalidOperationException("Belegung hinter Rangiersignal nicht verfügbar: "+via.Id);
                         if(beyond==TrackOccupancy.Occupied)run.PassedSignals.Add(via.Id);
                     }
+                    run.RearUnknown=run.Entered&&!progress;
                     if((!run.Route.Shunting||run.ExpectedWaypointCars!=null)&&occupied==TrackOccupancy.Occupied) {
                         if(run.ExpectedWaypointCars!=null&&(!(world is IVehicleOccupancyWorld)||sectional==null||run.Route.Path==null))
                             throw new InvalidOperationException(LocalText.Select("The occupied waypoint route cannot identify the train.","Der belegte Wegpunktfahrweg kann den Zug nicht identifizieren."));
@@ -249,6 +256,14 @@ namespace EnusDE.Signaltechnik {
             foreach(string id in done)active.Remove(id);
             RefreshChains();
         }
+        bool ReadTrainProgress(RouteRun run,ISectionalWorld world,string[] cars,out double head,out double tail) {
+            if(world is not ITrainTrackingWorld tracking)return world.TrainProgress(run.Route,cars,out head,out tail);
+            var onward=active.Values.Where(next=>next!=run&&next.ChainReady&&(next.Stage==RouteStage.Set||next.Stage==RouteStage.Running)&&
+                SameConsist(cars,next.TrainCars??next.ExpectedWaypointCars)).Select(next=>next.Route).ToArray();
+            return tracking.TrainProgress(run.Route,cars,onward,out head,out tail,out run.Rear);
+        }
+        static bool SameConsist(string[] known,string[] candidate)=>known!=null&&candidate!=null&&known.Length==candidate.Length&&
+            new HashSet<string>(known,StringComparer.Ordinal).SetEquals(candidate);
         public void Cancel(string id,IInterlockingWorld world) {
             RouteRun run;if(!active.TryGetValue(id,out run))return;
             run.Stage=RouteStage.Cancelled;run.Reason=LocalText.Get("Halt; Auflösung angefordert");
