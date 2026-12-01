@@ -61,6 +61,19 @@ public static class SignalApiTests {
             .Any(r=>(operand.GetValue(r) as MethodInfo)?.Name.StartsWith("set_")==true),
             "AI-only turnout protection never rewrites native CTC or player unlock flags");
         var privateInstance=BindingFlags.Instance|BindingFlags.NonPublic;
+        var turn=typeof(AutomationHooks).GetMethod("GateWaypointDirection",privateStatic);
+        var turnRows=Instructions(planner.GetMethod("TickRoute",privateInstance),code,table);
+        var generator=new DynamicMethod("waypoint-test",typeof(void),Type.EmptyTypes).GetILGenerator();
+        var turnPatched=((IEnumerable)turn.Invoke(null,new object[]{turnRows,generator})).Cast<object>().ToArray();
+        int decision=Array.FindIndex(turnPatched,r=>(operand.GetValue(r) as MethodInfo)?.Name=="TrySetWaypointDirection");
+        Check(turnPatched.Length==turnRows.Count+6&&decision>=0&&(OpCode)opcode.GetValue(turnPatched[decision+1])==OpCodes.Brtrue&&
+            (operand.GetValue(turnPatched[decision+5]) as FieldInfo)?.Name=="_manualStopDistance"&&(OpCode)opcode.GetValue(turnPatched[decision+6])==OpCodes.Ret,
+            "production waypoint reversal guard rewrites the installed native TickRoute direction call and exits on a rejected turn with zero stop distance");
+        var reset=typeof(AutomationHooks).GetMethod("GateInitialDirection",privateStatic);
+        var resetRows=Instructions(planner.GetMethod("SetInitialDirection",privateInstance),code,table);
+        var resetPatched=((IEnumerable)reset.Invoke(null,new object[]{resetRows})).Cast<object>();
+        Check(resetPatched.Count(r=>(operand.GetValue(r) as MethodInfo)?.Name=="SetInitialWaypointDirection")==2,
+            "both native initial-direction branches use the same reversal guard when replanning");
         Check(game.GetType("Model.BaseLocomotive").GetProperty("AutoEngineerPlanner")!=null&&
             planner.GetField("_orders",privateInstance)?.FieldType.FullName=="Model.AI.Orders"&&
             planner.GetField("_routeTargetLocation",privateInstance)!=null&&planner.GetField("_route",privateInstance)!=null&&planner.GetField("_startStepIndex",privateInstance)!=null,
@@ -211,5 +224,5 @@ public static class SignalApiTests {
         Check(new[]{"EditPanel","CreateRoute","DeleteRoute","RefreshRoute","SaveTile","AcceptPoint"}.All(m=>References(m).Contains("RequirePanelEdit")),"manual layout and route definition editing requires the active editor window");
         Check(new[]{"SetRoute","SetRoutePlan","CancelRoute","SwitchSelected","StartFrom"}.All(m=>References(m).Contains("RequireDispatcher")),"operating commands require the active dispatcher window");
     }
-    static IList Instructions(MethodInfo method,Type code,System.Collections.Generic.Dictionary<ushort,OpCode> table){var result=(IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(code));var ctor=code.GetConstructor(new[]{typeof(OpCode),typeof(object)});var il=method.GetMethodBody().GetILAsByteArray();for(int i=0;i<il.Length;){ushort value=il[i++];if(value==0xfe)value=(ushort)(0xfe00|il[i++]);var op=table[value];int size;switch(op.OperandType){case OperandType.InlineNone:size=0;break;case OperandType.ShortInlineBrTarget:case OperandType.ShortInlineI:case OperandType.ShortInlineVar:size=1;break;case OperandType.InlineVar:size=2;break;case OperandType.InlineI8:case OperandType.InlineR:size=8;break;case OperandType.InlineSwitch:size=4+4*BitConverter.ToInt32(il,i);break;default:size=4;break;}object operand=size==0?null:BitConverter.ToString(il,i,size);if(op.OperandType==OperandType.InlineMethod)operand=method.Module.ResolveMethod(BitConverter.ToInt32(il,i));result.Add(ctor.Invoke(new[]{(object)op,operand}));i+=size;}return result;}
+    static IList Instructions(MethodInfo method,Type code,System.Collections.Generic.Dictionary<ushort,OpCode> table){var result=(IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(code));var ctor=code.GetConstructor(new[]{typeof(OpCode),typeof(object)});var il=method.GetMethodBody().GetILAsByteArray();for(int i=0;i<il.Length;){ushort value=il[i++];if(value==0xfe)value=(ushort)(0xfe00|il[i++]);var op=table[value];int size;switch(op.OperandType){case OperandType.InlineNone:size=0;break;case OperandType.ShortInlineBrTarget:case OperandType.ShortInlineI:case OperandType.ShortInlineVar:size=1;break;case OperandType.InlineVar:size=2;break;case OperandType.InlineI8:case OperandType.InlineR:size=8;break;case OperandType.InlineSwitch:size=4+4*BitConverter.ToInt32(il,i);break;default:size=4;break;}object operand=size==0?null:BitConverter.ToString(il,i,size);if(op.OperandType==OperandType.InlineMethod)operand=method.Module.ResolveMethod(BitConverter.ToInt32(il,i));if(op.OperandType==OperandType.InlineField)operand=method.Module.ResolveField(BitConverter.ToInt32(il,i));result.Add(ctor.Invoke(new[]{(object)op,operand}));i+=size;}return result;}
 }

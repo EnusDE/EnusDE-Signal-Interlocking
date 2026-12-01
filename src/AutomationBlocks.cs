@@ -19,7 +19,7 @@ namespace EnusDE.Signaltechnik {
             directionBlocks.CheckStations=CheckAutomationStations;
             directionBlocks.ProtectRoute=NeedsDirectionCoordination;
             automationHooks=new AutomationHooks();
-            try{automationHooks.Start(ProtectAiPoint,BuildCarAutomation);}catch(Exception e){automationHookError=e.Message;log?.Warning("Automatik-Anbindung: "+e.Message);}
+            try{automationHooks.Start(ProtectAiPoint,BuildCarAutomation,AllowNativeWaypointTurn);}catch(Exception e){automationHookError=e.Message;log?.Warning("Automatik-Anbindung: "+e.Message);}
             try{contactScene=new AutomationContactScene(transform,OpenAutomationContact);}catch(Exception e){log?.Warning("Kontaktmodell nicht verfügbar; Kontaktfunktion bleibt aktiv: "+e.Message);}
         }
         void SaveAutomation(Action<DeskLibrary> update) {

@@ -2632,5 +2632,8 @@
   "Wirkung der Signalrollen": "Effect of signal roles",
   "Automatische Signalzuordnung": "Automatic signal assignment",
   "Gleismarkierungen": "Track highlights",
-  "Zuordnung bearbeiten": "Edit the assignment"
+  "Zuordnung bearbeiten": "Edit the assignment",
+  "Der geplante Richtungswechsel liegt vor einem erreichbaren Fahrstraßenziel. Wegpunkt so setzen, dass der gesamte Zug das Ziel erreicht und die Weichen freifährt.": "The planned reversal comes before a reachable route destination. Set the waypoint so the entire train can reach the destination and clear the points.",
+  "Richtungswechsel gesperrt, bis der Zug das Fahrstraßenziel erreicht, stillsteht und alle befahrenen Weichen frei sind.": "Reversal held until the train reaches the route end, stops and clears all running points.",
+  "Der Wegpunktabschnitt berührt mehrere eingerichtete Streckengleise.": "The waypoint leg touches several configured line tracks."
 }

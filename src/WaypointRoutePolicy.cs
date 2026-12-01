@@ -8,6 +8,9 @@ namespace EnusDE.Signaltechnik {
         internal const double TerminalExtension=300;
         const double MaximumLeg=10000;
 
+        public static bool TurnbackProved(bool stopped,bool wholeTrainTracked,bool pointsReleased,double head,double stopDistance)=>
+            stopped&&wholeTrainTracked&&pointsReleased&&stopDistance>0&&head>=stopDistance-.5;
+
         public static bool ClearApproach(WaypointApproach approach,MarkerRecord start,IVehicleOccupancyWorld world,string[] expected) {
             if(world==null||expected==null||expected.Length==0||!approach.TryLocateAhead(start,out double remaining,6000))return false;
             foreach(var piece in approach.Sections) {
@@ -32,6 +35,7 @@ namespace EnusDE.Signaltechnik {
         // A fixed stop can reserve to its following signal along the verified continuation.
         static bool Project(WaypointApproach approach,string segment,double meters,out double distance,out bool reverse) {
             if(approach.TryLocate(segment,meters,out distance,out reverse))return true;
+            if(approach.EndsAtTurnback)return false;
             if(approach.LocateContinuation(segment,meters,out distance,out reverse))return true;
             var terminal=approach.Sections[approach.Sections.Count-1];
             if(terminal.Section.Segment!=segment)return false;

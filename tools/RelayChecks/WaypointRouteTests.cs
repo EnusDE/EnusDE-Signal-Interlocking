@@ -49,6 +49,18 @@ static class WaypointRouteTests {
         line.Enabled=true;line.BlockUnits.Clear();
         Check(Required(departure,arrival).Single().Section.From==0&&Required(departure,arrival).Single().Section.To==1200,
             "an unpartitioned line still requires the complete configured departure to arrival path");
+        var local=Signal("local","line",120);
+        Check(Refused(departure,local,to:"Hemingway"),"an exit assigned to a line cannot be admitted as a same-desk local leg");
+        bool RejectUnproved(IReadOnlyList<LineTrackDefinition> configured,bool outward,IReadOnlyList<DirectedRouteSection> path=null) {
+            try{WaypointLinePolicy.RequiredPath(configured,"Hemingway","Hemingway",local,first,false,outward,path);return false;}
+            catch(InvalidOperationException){return true;}
+        }
+        Check(RejectUnproved(Array.Empty<LineTrackDefinition>(),true)&&
+            WaypointLinePolicy.RequiredPath(Array.Empty<LineTrackDefinition>(),"Hemingway","Hemingway",local,first,false)==null,
+            "an outward-role signal needs a configured line even under matching desk ownership, while a genuine local leg does not");
+        line.Enabled=false;
+        Check(RejectUnproved(lines,false,new[]{Span("line",120,290)})&&!RejectUnproved(lines,false,new[]{Span("yard",0,200)}),
+            "a disabled physical line in the actual path cannot be bypassed by selecting two ordinary signals on the same desk");
     }
 
     public static void Run() {
@@ -120,5 +132,17 @@ static class WaypointRouteTests {
         Check(WaypointRoutePolicy.Destination(backward,backStart,new[]{backEnd},Array.Empty<MarkerRecord>(),false)==backEnd&&
             WaypointRoutePolicy.Matches(backward,backStart,backEnd,RouteKind.Train,Leg(backStart,backEnd,Span("r",60,100,true))),
             "the final-segment reservation and proof work in reverse track direction");
+        typeof(WaypointApproach).GetProperty("EndsAtTurnback").SetValue(backward,true);
+        var atReversal=Signal("turn","r",70,reverse:true);
+        Check(WaypointRoutePolicy.Destination(backward,backStart,new[]{backEnd},Array.Empty<MarkerRecord>(),false)==null&&
+            !WaypointRoutePolicy.Matches(backward,backStart,backEnd,RouteKind.Train,Leg(backStart,backEnd,Span("r",60,100,true)))&&
+            WaypointRoutePolicy.Destination(backward,backStart,new[]{atReversal,backEnd},Array.Empty<MarkerRecord>(),false)==atReversal,
+            "the destination can be exactly at a real native turnback but cannot extend past it even within the same rail segment");
+        Check(WaypointRoutePolicy.TurnbackProved(true,true,true,80,80)&&
+            !WaypointRoutePolicy.TurnbackProved(true,true,true,67,80)&&
+            !WaypointRoutePolicy.TurnbackProved(false,true,true,80,80)&&
+            !WaypointRoutePolicy.TurnbackProved(true,false,true,80,80)&&
+            !WaypointRoutePolicy.TurnbackProved(true,true,false,80,80),
+            "native automatic reversal requires the destination position, complete train, standstill and released running points");
     }
 }

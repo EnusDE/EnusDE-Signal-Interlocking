@@ -196,7 +196,7 @@ namespace EnusDE.Signaltechnik {
                 {reason=caption+LocalText.Select("The nearest signal is for shunting. Choose Shunting for this waypoint.","Das nächste Signal gehört zur Rangierfahrt. Für diesen Wegpunkt Rangierfahrt wählen.");return false;}
             if(shuntOnly&&selection==MovementRole.Unassigned) {
                 // A declared shunt-only signal with a local destination can determine the movement type.
-                try{WaypointDestination(source.Id,MovementRole.Shunt,approach,out _,out _,out _);movement=MovementRole.Shunt;}
+                try{WaypointDestination(source.Id,MovementRole.Shunt,approach,out _,out _);movement=MovementRole.Shunt;}
                 catch(InvalidOperationException failure){reason=caption+LocalText.Get(failure.Message);return false;}
             }
             if(!shuntOnly&&selection==MovementRole.Unassigned) {
@@ -235,6 +235,27 @@ namespace EnusDE.Signaltechnik {
             var retained=automaticRequests.Where(r=>r.Waypoint&&r.Locomotive==car.id&&r.WaypointRun?.Entered==true&&engine.Active.Contains(r.WaypointRun));
             if(retained.Any(r=>r.WaypointRun.Route.Switches.Any(p=>p.FlankOf==null&&!r.WaypointRun.ReleasedSwitches.Contains(p.Node))))return false;
             duty.ClearedTurnback=key;
+            return true;
+        }
+
+        bool AllowNativeWaypointTurn(Car car) {
+            if(!StateManager.IsHost||stopped||StateManager.IsUnloading)return true;
+            foreach(var request in automaticRequests) {
+                var run=request.WaypointRun;
+                if(!request.Waypoint||request.Locomotive!=car.id||run?.Entered!=true||!engine.Active.Contains(run))continue;
+                try {
+                    if(run.TrainCars==null||AutomationNative.Signature(AutomationNative.Consist(car))!=request.Consist)return false;
+                    double stop=run.WaypointTurnbackDistance??run.Route.Path.Sum(p=>p.Section.To-p.Section.From);
+                    bool released=run.Route.Switches.All(p=>p.FlankOf!=null||run.ReleasedSwitches.Contains(p.Node));
+                    bool tracked=world.TrainProgress(run.Route,run.TrainCars,out var head,out _);
+                    if(!WaypointRoutePolicy.TurnbackProved(world.TrainStopped(run.TrainCars),tracked,released,head,stop)) {
+                        if(waypointDuties.TryGetValue(car.id,out var duty))SetWaypointStatus(car.id,duty,"turnback_held",
+                            LocalText.Select("Reversal held until the train reaches the route end, stops and clears all running points.","Richtungswechsel gesperrt, bis der Zug das Fahrstraßenziel erreicht, stillsteht und alle befahrenen Weichen frei sind."),
+                            request:request);
+                        return false;
+                    }
+                }catch(Exception){return false;}
+            }
             return true;
         }
 

@@ -1,4 +1,14 @@
-# Development status and continuation — 0.7.75
+# Development status — 0.7.80
+
+Waypoint departures at exit or block signals require the configured next leg and the usual direction permission. A local auxiliary button cannot stand in for the required line destination. The actual path is checked for configured line overlap even when both endpoint fields belong to the same interlocking.
+
+The directed waypoint reader uses the native current leading end. A reversal leg ends at the native reversal point. For an entered waypoint route, a native change of direction waits for the destination, standstill and release of the points behind the entire train. Move an unsuitable waypoint beyond the destination and clearance point in the game. The mod leaves the player's waypoint position in their hands.
+
+## Deutsch
+
+Wegpunkt-Ausfahrten und Blockfahrten brauchen den passenden eingerichteten Streckenabschnitt und die reguläre Richtungserlaubnis. Ein örtliches Hilfsziel ersetzt die Streckenausfahrt nicht. Ein Wendepunkt vor dem Fahrstraßenziel führt zu einer Ablehnung oder einem Halt. Bei eingefahrener Wegpunktfahrt sind Ziel, Stillstand und frei gefahrene Weichen Voraussetzungen für den nativen Richtungswechsel. Die Abnahme in Railroader steht aus.
+
+# Previous development status — 0.7.75
 
 The optional browser interlocking reads the host's diagram and stages route previews in the existing frame-budgeted planning queue. Requests use the same admission and cancellation paths as the game dispatcher. The web editor hands off to the native field, world picker or build tools. The listener defaults to off per session. The source package includes the original HTML embedded into the mod assembly at build time. See [browser setup and game acceptance](BROWSER.md).
 

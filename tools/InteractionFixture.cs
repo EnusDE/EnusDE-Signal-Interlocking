@@ -7,7 +7,7 @@ using EnusDE.Signaltechnik;
 
 // Executes production menu and native-hook callbacks against small data-only fixtures.
 namespace HarmonyLib {
-    public sealed class CodeInstruction {public OpCode opcode;public object operand;public CodeInstruction(OpCode opcode,object operand=null){this.opcode=opcode;this.operand=operand;}public bool Calls(MethodInfo method)=>Equals(operand,method);}
+    public sealed class CodeInstruction {public OpCode opcode;public object operand;public readonly List<Label> labels=new List<Label>();public CodeInstruction(OpCode opcode,object operand=null){this.opcode=opcode;this.operand=operand;}public bool Calls(MethodInfo method)=>Equals(operand,method);}
     public static class AccessTools {
         public static MethodInfo Method(Type type,string name)=>type.GetMethod(name,BindingFlags.Static|BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public);
         public static FieldInfo Field(Type type,string name)=>type.GetField(name,BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public);
@@ -53,7 +53,22 @@ namespace Game.Mow {
 namespace Model {public sealed class Car {public bool IsLocomotive=true;}}
 namespace UI.Builder {public struct UIPanelBuilder {}public sealed class UITabbedPanelBuilder {public void AddTab(string title,string id,Action<UIPanelBuilder> draw){draw(new UIPanelBuilder());}}}
 namespace UI.CarInspector {public sealed class CarInspector {Model.Car _car;public void Select(Model.Car car){_car=car;}void PopulatePanel(){Action<UI.Builder.UITabbedPanelBuilder> draw=tabs=>{if(_car!=null)_car.IsLocomotive=true;};draw(new UI.Builder.UITabbedPanelBuilder());}}}
-namespace Model.AI {public sealed class AutoEngineerPlanner {public int? LastSpeed;public Track.Signals.CTCSignal LastSignal;public int Calls;void CallSignalIfNeeded(Track.Signals.CTCSignal signal,Track.Signals.SignalAspect aspect){}void UpdateTargets(float speed,int direction){}void SetSignalSpeedRestriction(int? speed,int? approach,float distance,Track.Signals.CTCSignal signal,bool limited){LastSpeed=speed;LastSignal=signal;Calls++;}bool TrySetSwitch(Track.TrackNode node,bool thrown)=>true;void SetSwitchThrown(Track.TrackNode node,bool thrown){}static bool CheckThrowable(Track.TrackNode node,TrainController trains,System.Collections.Generic.ICollection<Model.Car> cars,ref int reason)=>true;}}
+namespace Model.AI {
+    public sealed class AutoEngineerPlanner {
+        public int? LastSpeed;public Track.Signals.CTCSignal LastSignal;public int Calls;
+        public Model.Car WaypointCar;public bool Forward=true;
+        float? _manualStopDistance=12;
+        public float? StopDistance=>_manualStopDistance;
+        void SetDirection(bool forward)=>Forward=forward;
+        void SetInitialDirection(){}void TickRoute(){}
+        void CallSignalIfNeeded(Track.Signals.CTCSignal signal,Track.Signals.SignalAspect aspect){}
+        void UpdateTargets(float speed,int direction){}
+        void SetSignalSpeedRestriction(int? speed,int? approach,float distance,Track.Signals.CTCSignal signal,bool limited){LastSpeed=speed;LastSignal=signal;Calls++;}
+        bool TrySetSwitch(Track.TrackNode node,bool thrown)=>true;
+        void SetSwitchThrown(Track.TrackNode node,bool thrown){}
+        static bool CheckThrowable(Track.TrackNode node,TrainController trains,System.Collections.Generic.ICollection<Model.Car> cars,ref int reason)=>true;
+    }
+}
 public struct TooltipInfo {}
 public sealed class TrainController {void HandleSetSwitch(Game.Messages.SetSwitch change){}}
 namespace UI.ContextMenu {
@@ -67,6 +82,9 @@ namespace UI.ContextMenu {
     public static class TrackContextMenu {public static bool TryShow(Track.Location at)=>true;}
 }
 namespace EnusDE.Signaltechnik {
+    public static class AutomationNative {
+        public static Model.Car ReversingWaypointCar(Model.AI.AutoEngineerPlanner planner,bool forward)=>planner.Forward!=forward?planner.WaypointCar:null;
+    }
     public static class LocalText {public static string Select(string english,string german)=>german;}
     public static class Entry {public static bool WantsSignalEvents=>false;public static void FormatSignTooltip(Game.Mow.PlayerSign sign,ref TooltipInfo result){}}
     public sealed class SignalRuntime {
@@ -147,10 +165,22 @@ public static class InteractionFixture {
         var automation=new AutomationHooks();
         Model.Car vehicle=null;
         Func<bool> vehicleCurrent=null;
-        automation.Start(id=>WaypointSwitchPolicy.Protect(id=="electric",false,false,()=>false),(_,car,current)=>{vehicle=car;vehicleCurrent=current;});
+        bool allowTurn=false;
+        automation.Start(id=>WaypointSwitchPolicy.Protect(id=="electric",false,false,()=>false),(_,car,current)=>{vehicle=car;vehicleCurrent=current;},car=>allowTurn);
         var inspector=new UI.CarInspector.CarInspector();var selectedCar=new Model.Car();inspector.Select(selectedCar);
         Call(typeof(AutomationHooks),"AfterVehicleTabs",inspector,new UI.Builder.UITabbedPanelBuilder());
         Check(ReferenceEquals(vehicle,selectedCar)&&vehicleCurrent?.Invoke()==true,"native locomotive tab receives the inspected vehicle without opening a second window");
+        planner.WaypointCar=selectedCar;
+        Check(!(bool)Call(typeof(AutomationHooks),"TrySetWaypointDirection",planner,false)&&planner.Forward,
+            "a rejected managed waypoint reversal leaves the native direction unchanged");
+        Call(typeof(AutomationHooks),"SetInitialWaypointDirection",planner,false);
+        Check(planner.Forward&&planner.StopDistance==0,"a replan that attempts the same rejected turn leaves the train with a stop target");
+        allowTurn=true;
+        Check((bool)Call(typeof(AutomationHooks),"TrySetWaypointDirection",planner,false)&&!planner.Forward,
+            "the native direction setter is used after a managed reversal is authorized");
+        allowTurn=false;planner.WaypointCar=null;
+        Check((bool)Call(typeof(AutomationHooks),"TrySetWaypointDirection",planner,true)&&planner.Forward,
+            "other native driving orders retain the native direction setter");
         inspector.Select(new Model.Car());
         Check(vehicleCurrent?.Invoke()==false,"an old native locomotive tab rejects actions after the inspector changes vehicle");
         var electric=new Track.TrackNode{id="electric"};var hand=new Track.TrackNode{id="hand"};

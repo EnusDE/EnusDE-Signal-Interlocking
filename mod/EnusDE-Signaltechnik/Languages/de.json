@@ -2632,5 +2632,8 @@
   "Wirkung der Signalrollen": "Wirkung der Signalrollen",
   "Automatische Signalzuordnung": "Automatische Signalzuordnung",
   "Gleismarkierungen": "Gleismarkierungen",
-  "Zuordnung bearbeiten": "Zuordnung bearbeiten"
+  "Zuordnung bearbeiten": "Zuordnung bearbeiten",
+  "Der geplante Richtungswechsel liegt vor einem erreichbaren Fahrstraßenziel. Wegpunkt so setzen, dass der gesamte Zug das Ziel erreicht und die Weichen freifährt.": "Der geplante Richtungswechsel liegt vor einem erreichbaren Fahrstraßenziel. Wegpunkt so setzen, dass der gesamte Zug das Ziel erreicht und die Weichen freifährt.",
+  "Richtungswechsel gesperrt, bis der Zug das Fahrstraßenziel erreicht, stillsteht und alle befahrenen Weichen frei sind.": "Richtungswechsel gesperrt, bis der Zug das Fahrstraßenziel erreicht, stillsteht und alle befahrenen Weichen frei sind.",
+  "Der Wegpunktabschnitt berührt mehrere eingerichtete Streckengleise.": "Der Wegpunktabschnitt berührt mehrere eingerichtete Streckengleise."
 }

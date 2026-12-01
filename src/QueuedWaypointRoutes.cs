@@ -27,7 +27,7 @@ namespace EnusDE.Signaltechnik {
                 ()=>{var target=WaypointRoutePolicy.Destination(approach,source,SignalObjects,auxiliary,true);return target!=null&&WaypointMovementPolicy.ProvenLocalAlternative(approach,source,target,
                     auxiliary.Any(a=>a.Id==target.Id)||SignalStation(target.Id)?.Id==station.Id,desks.FreeLines);});
         }
-        MarkerRecord WaypointDestination(string signal,MovementRole role,WaypointApproach approach,out MarkerRecord source,out RouteKind kind,out List<DirectedRouteSection> requiredLine) {
+        MarkerRecord WaypointDestination(string signal,MovementRole role,WaypointApproach approach,out MarkerRecord source,out RouteKind kind) {
             source=Object(signal);
             bool shunting=role==MovementRole.Shunt;
             kind=RouteMovement.Default(source,shunting);
@@ -35,20 +35,29 @@ namespace EnusDE.Signaltechnik {
                 throw new InvalidOperationException(LocalText.Select("The next signal cannot authorize this movement.","Das nächste Signal kann diese Fahrart nicht freigeben."));
             var station=SignalStation(signal);
             if(station==null)throw new InvalidOperationException(LocalText.Select("Assign the start signal to a local interlocking first.","Zuerst das Startsignal einem örtlichen Stellwerk zuordnen."));
-            var auxiliary=WaypointAuxiliaries(station);
+            // An unbound local stop must not turn a line departure into a same-desk route.
+            var auxiliary=!shunting&&(WaypointLeavesStation(source,false)||WaypointLinePolicy.IsLineDeparture(desks.FreeLines,source.Id))?
+                WaypointLinePolicy.ArrivalTargets(desks.FreeLines,source.Id).Distinct().Where(id=>BoundLineTarget(id)==null).Select(AuxiliaryEndpoint).Where(s=>s!=null):
+                WaypointAuxiliaries(station);
             var target=WaypointRoutePolicy.Destination(approach,source,SignalObjects,auxiliary,shunting,s=>!IgnoreOwnSignal(s.Id));
-            if(target==null)throw new InvalidOperationException(LocalText.Select("No reachable signal or auxiliary destination for this waypoint leg.","Kein erreichbares Signal oder Hilfsziel für diesen Wegpunktabschnitt."));
-            requiredLine=WaypointLinePolicy.RequiredPath(desks.FreeLines,station.Id,SignalStation(target.Id)?.Id,source,target,shunting);
+            if(target==null)throw new InvalidOperationException(approach.EndsAtTurnback?
+                LocalText.Select("The planned reversal comes before a reachable route destination. Set the waypoint so the entire train can reach the destination and clear the points.","Der geplante Richtungswechsel liegt vor einem erreichbaren Fahrstraßenziel. Wegpunkt so setzen, dass der gesamte Zug das Ziel erreicht und die Weichen freifährt."):
+                LocalText.Select("No reachable signal or auxiliary destination for this waypoint leg.","Kein erreichbares Signal oder Hilfsziel für diesen Wegpunktabschnitt."));
+            WaypointLinePolicy.RequiredPath(desks.FreeLines,station.Id,SignalStation(target.Id)?.Id,source,target,shunting,WaypointLeavesStation(source,shunting));
             if(!AuxiliaryTarget.IsEndpoint(target)&&OperatingState(target.Id)!=SignalOperatingState.Active)
                 throw new InvalidOperationException(LocalText.Select("The next destination signal is unavailable.","Das nächste Zielsignal ist nicht verfügbar."));
             return target;
+        }
+        bool WaypointLeavesStation(MarkerRecord source,bool shunting) {
+            var role=SignalRolePolicy.Current(desks,source.Id);
+            return role==SignalDuty.Block||!shunting&&role==SignalDuty.Exit;
         }
 
         bool TryPreparedWaypointRoutes(AutomaticRequest request,AutomationIntent intent,MovementRole role,WaypointApproach approach,out List<RouteChainPlan> plans) {
             plans=null;
             MarkerRecord source,target;
             RouteKind kind;
-            try{target=WaypointDestination(request.Signal,role,approach,out source,out kind,out _);}
+            try{target=WaypointDestination(request.Signal,role,approach,out source,out kind);}
             catch{CancelWaypointPreparation(request.Id);throw;}
             string sourceAnchor=SignalWorldBridge.AnchorKey(source),destinationAnchor=SignalWorldBridge.AnchorKey(target);
             var shared=Entry.Shared;
@@ -89,13 +98,17 @@ namespace EnusDE.Signaltechnik {
         }
 
         void RequireWaypointPlan(AutomaticRequest request,MovementRole role,WaypointApproach approach,RouteChainPlan plan) {
-            var target=WaypointDestination(request.Signal,role,approach,out var source,out var kind,out var requiredLine);
+            var target=WaypointDestination(request.Signal,role,approach,out var source,out var kind);
             if(!WaypointRoutePolicy.Matches(approach,source,target,kind,plan))
                 throw new InvalidOperationException(LocalText.Select("The route no longer matches the current waypoint path.","Die Fahrstraße passt nicht mehr zum aktuellen Wegpunktfahrweg."));
-            if(requiredLine!=null&&!WaypointLinePolicy.Covers(requiredLine,plan.Routes.Single().Path))
-                throw new InvalidOperationException(LocalText.Select("The waypoint does not follow the configured line through to the target signal.","Der Wegpunkt folgt der eingerichteten Strecke nicht durchgehend bis zum Zielsignal."));
-            if(role==MovementRole.Shunt&&NeedsDirectionCoordination(plan.Routes[0]))
+            var route=plan.Routes[0];
+            bool external=NeedsDirectionCoordination(route);
+            if(role==MovementRole.Shunt&&external)
                 throw new InvalidOperationException(LocalText.Select("A waypoint shunt must stay within its local interlocking and station boundaries.","Eine Wegpunkt-Rangierfahrt muss innerhalb ihres örtlichen Stellwerks und der Bahnhofsgrenzen bleiben."));
+            var requiredLine=WaypointLinePolicy.RequiredPath(desks.FreeLines,SignalStation(source.Id)?.Id,SignalStation(target.Id)?.Id,source,target,route.Shunting,
+                WaypointLeavesStation(source,route.Shunting),route.Path,external);
+            if(requiredLine!=null&&!WaypointLinePolicy.Covers(requiredLine,route.Path))
+                throw new InvalidOperationException(LocalText.Select("The waypoint does not follow the configured line through to the target signal.","Der Wegpunkt folgt der eingerichteten Strecke nicht durchgehend bis zum Zielsignal."));
         }
 
         void CancelWaypointPreparation(string id) {

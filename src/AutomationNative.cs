@@ -20,6 +20,7 @@ namespace EnusDE.Signaltechnik {
         static readonly FieldInfo routeTarget=typeof(AutoEngineerPlanner).GetField("_routeTargetLocation",BindingFlags.Instance|BindingFlags.NonPublic);
         static readonly FieldInfo startIndex=typeof(AutoEngineerPlanner).GetField("_startStepIndex",BindingFlags.Instance|BindingFlags.NonPublic);
         static readonly FieldInfo plannedWaypoint=typeof(AutoEngineerPlanner).GetField("_lastRouteWaypoint",BindingFlags.Instance|BindingFlags.NonPublic);
+        static readonly FieldInfo plannerLocomotive=typeof(AutoEngineerPlanner).GetField("_locomotive",BindingFlags.Instance|BindingFlags.NonPublic);
         static readonly MethodInfo routeStart=typeof(AutoEngineerPlanner).GetMethod("RouteStartLocation",BindingFlags.Static|BindingFlags.NonPublic,
             null,new[]{typeof(BaseLocomotive),typeof(bool),typeof(ConsistEnd).MakeByRefType()},null);
         public static Car[] Consist(Car selected) {
@@ -42,6 +43,10 @@ namespace EnusDE.Signaltechnik {
             var planner=(car as BaseLocomotive)?.AutoEngineerPlanner;
             return TryOrders(planner,out var current)&&current.Enabled&&current.Mode==Game.Messages.AutoEngineerMode.Waypoint;
         }
+
+        internal static Car ReversingWaypointCar(AutoEngineerPlanner planner,bool forward)=>
+            TryOrders(planner,out var current)&&current.Enabled&&current.Mode==Game.Messages.AutoEngineerMode.Waypoint&&
+            IsFixedWaypoint(current.Waypoint)&&current.Forward!=forward?plannerLocomotive.GetValue(planner) as Car:null;
 
         public static bool HasUniqueWaypointDriver(Car selected,IEnumerable<Car> consist) {
             bool found=false;
@@ -123,23 +128,19 @@ namespace EnusDE.Signaltechnik {
                 // wheel bound of the currently leading consist end rather than the locomotive.
                 var head=(Location)routeStart.Invoke(null,arguments);
                 var leadingEnd=(ConsistEnd)arguments[2];
-                if(head.IsValid) {
+                if(head.IsValid&&(engine.IsStopped(0)||(engine.velocity>=0)==current.Forward)) {
                     int from=0,phase=0;
                     int live=Math.Max(0,Math.Min(steps.Count-1,(int)startIndex.GetValue(planner)));
                     while(from<steps.Count) {
                         int end=from+1;
                         while(end<steps.Count&&steps[end].LeadingEnd==steps[from].LeadingEnd&&steps[end].Direction==steps[from].Direction)end++;
-                        bool forward=phase==0||steps[from].LeadingEnd==leadingEnd?current.Forward:!current.Forward;
-                        if(live>=from-1&&live<=end&&(engine.IsStopped(0)||(engine.velocity>=0)==forward)) {
-                            var phaseArgs=new object[]{engine,forward,ConsistEnd.A};
-                            var phaseHead=forward==current.Forward?head:(Location)routeStart.Invoke(null,phaseArgs);
-                            var phaseEnd=forward==current.Forward?leadingEnd:(ConsistEnd)phaseArgs[2];
-                            if(phaseHead.IsValid&&TryWaypointSections(steps,from,end,phaseEnd,out var sections)) {
+                        if(live>=from-1&&live<=end&&steps[from].LeadingEnd==leadingEnd) {
+                            if(TryWaypointSections(steps,from,end,leadingEnd,out var sections)) {
                                 var last=sections[sections.Count-1];
                                 var destination=end==steps.Count?intent.Target:new MarkerAnchor{Segment=last.Section.Segment,Meters=last.Reverse?last.Section.From:last.Section.To};
-                                var canonical=phaseHead.WithEnd(TrackSegment.End.A);
+                                var canonical=head.WithEnd(TrackSegment.End.A);
                                 var origin=new MarkerAnchor{Segment=canonical.segment.id,Meters=canonical.distance};
-                                var candidate=WaypointApproach.Create(sections,origin,!phaseHead.EndIsA,destination);
+                                var candidate=WaypointApproach.Create(sections,origin,!head.EndIsA,destination);
                                 if(candidate!=null) {
                                     if(approach!=null){approach=null;break;}
                                     candidate.Phase=phase;
