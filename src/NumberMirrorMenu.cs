@@ -15,7 +15,7 @@ namespace EnusDE.Signaltechnik {
             c.AddSection(LocalText.Get("Zugnummer – Anzeigekopie"));
             c.AddField(LocalText.Get("Quelle"),()=>NumberMirrorBindings().Source(tile)?.Caption??"Quellenfeld fehlt oder wurde entfernt.",UIPanelBuilder.Frequency.Periodic);
             c.AddField(LocalText.Get("Aktuelle Anzeige"),()=>NumberCaption(tile),UIPanelBuilder.Frequency.Periodic);
-            c.AddLabel(LocalText.Get("Schreibgeschützte Sicht auf das ursprüngliche Zugnummernfeld. Bearbeiten und Weitergeben erfolgen an der Quelle. Eine Anzeige erteilt keine Fahrtfreigabe."));
+            c.AddContextHelp(LocalText.Select("Read-only display","Schreibgeschützte Anzeige"),LocalText.Get("Schreibgeschützte Sicht auf das ursprüngliche Zugnummernfeld. Bearbeiten und Weitergeben erfolgen an der Quelle. Eine Anzeige erteilt keine Fahrtfreigabe."));
         }
         void BuildNumberMirrorEditor(UIPanelBuilder c,PanelDraftBinding binding) {
             var draft=binding.Draft;string selectedDesk=deskId,selectedScope=scope;
@@ -34,7 +34,7 @@ namespace EnusDE.Signaltechnik {
             string Key(NumberMirrorSource source)=>source.Desk.Id+":"+source.Tile.X+":"+source.Tile.Y;
             int choice=Math.Max(0,Array.FindIndex(sources,s=>Key(s)==numberMirrorChoice));numberMirrorChoice=Key(sources[choice]);
             c.AddSearchChoice(LocalText.Get("Quellenfeld – ESTW zuerst"),sources.Select(s=>s.Caption).ToList(),choice,i=>binding.Do(()=>numberMirrorChoice=Key(sources[i])));
-            c.AddLabel(LocalText.Get("Die Kopie folgt der Nummer und späteren Bindungsänderungen der Quelle. Sie lässt sich unabhängig platzieren und wird auch bei geschlossener Quelltafel aktualisiert."));
+            c.AddContextHelp(LocalText.Select("Follow the source","Quelle übernehmen"),LocalText.Get("Die Kopie folgt der Nummer und späteren Bindungsänderungen der Quelle. Sie lässt sich unabhängig platzieren und wird auch bei geschlossener Quelltafel aktualisiert."));
             c.AddButton(NumberMirrors.IsMirror(draft)?"Quelle der Anzeigekopie ändern":"Anzeigekopie hier anlegen",()=>binding.Do(()=>Act(()=>{
                 RequirePanelEdit();if(deskId!=selectedDesk||scope!=selectedScope)throw new InvalidOperationException("Feld erneut auswählen.");
                 var source=sources.SingleOrDefault(s=>Key(s)==numberMirrorChoice)??throw new InvalidOperationException("Quellenfeld erneut auswählen.");

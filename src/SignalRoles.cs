@@ -38,7 +38,7 @@ namespace EnusDE.Signaltechnik {
             c.AddField(WindowText("Signal direction","Signalrichtung"),Code(id));
             c.AddField(WindowText("Role","Rolle"),c.AddDropdown(SignalRoleText.Choices(),(int)draft,i=>draft=(SignalDuty)i));
             c.AddLabel(()=>SignalRoleText.Description(draft),UIPanelBuilder.Frequency.Periodic);
-            c.AddLabel(WindowText("The role does not change the automatic code, enable target automation or configure an open line. Each enabled mast direction has its own role.","Die Rolle ändert keine automatische Kennung, schaltet keine Zielautomatik ein und richtet keine freie Strecke ein. Jede aktive Mastrichtung hat eine eigene Rolle."));
+            c.AddContextHelp(LocalText.Select("Effect of signal roles","Wirkung der Signalrollen"),WindowText("The role does not change the automatic code, enable target automation or configure an open line. Each enabled mast direction has its own role.","Die Rolle ändert keine automatische Kennung, schaltet keine Zielautomatik ein und richtet keine freie Strecke ein. Jede aktive Mastrichtung hat eine eigene Rolle."));
             c.AddField(WindowText("Role status","Rollenstatus"),()=>workspaceActionError??SignalRoleText.Caption(SignalRolePolicy.Current(desks,id)),UIPanelBuilder.Frequency.Periodic);
             c.AddButton(WindowText("Apply signal role","Signalrolle übernehmen"),()=>Act(()=>{
                 RequireEdit();verify?.Invoke();if(scope!=selectedScope||Object(id)?.Kind!=MarkerRecord.Main||SignalRolePolicy.Current(desks,id)!=original)

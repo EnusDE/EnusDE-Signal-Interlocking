@@ -5,6 +5,12 @@ static class WorkspaceTests {
     static void Check(bool condition,string text){if(!condition)throw new Exception("FAIL: "+text);System.Console.WriteLine("PASS: "+text);}
     static bool Inside(WorkspaceBox b,double w,double h)=>b.X>=0&&b.Y>=0&&b.Width>0&&b.Height>0&&b.X+b.Width<=w+.001&&b.Y+b.Height<=h+.001;
     public static void Run() {
+        Check(MasterDragPolicy.Choose(false,true)==MasterDragAction.Pan&&MasterDragPolicy.Choose(false,false)==MasterDragAction.Pan,
+            "navigation pans the ESTW both over a module and over empty space");
+        Check(MasterDragPolicy.Choose(true,true)==MasterDragAction.MoveModule&&MasterDragPolicy.Choose(true,false)==MasterDragAction.Ignore,
+            "the move tool moves modules and consumes empty drags without scrolling");
+        Check(MasterLayoutGeometry.RetainExtent(80,40,120,60)==(120,60)&&MasterLayoutGeometry.RetainExtent(135,45,120,60)==(135,60),
+            "projected view bounds do not shrink after moving the outermost module and grow only in the extended axis");
         foreach(var size in new[]{(W:784d,H:650d),(W:1084d,H:800d),(W:1630d,H:1010d),(W:3824d,H:2110d)}){
             var layout=MasterLayoutGeometry.For(size.W,size.H);var boxes=new[]{layout.Header,layout.Sidebar,layout.Diagram,layout.Footer};
             Check(boxes.All(b=>Inside(b,size.W,size.H))&&layout.Sidebar.X+layout.Sidebar.Width<layout.Diagram.X&&layout.Header.Y+layout.Header.Height<layout.Diagram.Y&&layout.Diagram.Y+layout.Diagram.Height<layout.Footer.Y,"master module controls, header, status and diagram remain separate and bounded at "+size.W+"x"+size.H);
@@ -20,7 +26,7 @@ static class WorkspaceTests {
         Check(compact.Popup.Height<100&&normal.Popup.Height>compact.Popup.Height*3&&compact.Diagram.Height==normal.Diagram.Height,
             "signal actions use a single compact popup row without shrinking the track diagram");
         bool rejected=false;try{WorkspaceLayout.For(double.NaN,900);}catch(ArgumentOutOfRangeException){rejected=true;}Check(rejected,"unresolved or nonfinite window geometry is rejected before positioning UI controls");
-        Check(new[]{"DISPATCH","BUILD","MAPEDIT","SETTINGS","TRACK","REGION","STW","GO","EDIT","FS","BAU","ID","?"}.All(k=>WorkspaceSymbols.For(k).Count>=4&&WorkspaceSymbols.For(k).All(l=>l.Length==4&&l.All(v=>v>=0&&v<=32)&&(l[0]!=l[2]||l[1]!=l[3]))),"own vector tool symbols stay within their interactive button and contain no degenerate drawing segments");
+        Check(new[]{"DISPATCH","BUILD","MAPEDIT","SETTINGS","TRACK","REGION","STW","GO","EDIT","FS","BAU","ID","?","HELP"}.All(k=>WorkspaceSymbols.For(k).Count>=4&&WorkspaceSymbols.For(k).All(l=>l.Length==4&&l.All(v=>v>=0&&v<=32)&&(l[0]!=l[2]||l[1]!=l[3]))),"own vector tool and context-help symbols stay within their interactive target and contain no degenerate drawing segments");
         var modes=new[]{WorkspaceMode.Dispatcher,WorkspaceMode.Build,WorkspaceMode.Editor};
         var host=new ModePickerAccess(true,true,true,true);
         var client=new ModePickerAccess(false,true,true,true);

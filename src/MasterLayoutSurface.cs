@@ -12,12 +12,21 @@ namespace EnusDE.Signaltechnik {
             if(double.IsNaN(width)||double.IsInfinity(width)||double.IsNaN(height)||double.IsInfinity(height)||width<640||height<420)throw new ArgumentOutOfRangeException(nameof(width));
             return new MasterLayoutGeometry{Header=new WorkspaceBox(12,8,width-24,80),Sidebar=new WorkspaceBox(12,96,272,height-140),Diagram=new WorkspaceBox(296,96,width-308,height-140),Footer=new WorkspaceBox(12,height-36,width-24,28)};
         }
+        public static (int Columns,int Rows) RetainExtent(int columns,int rows,int previousColumns,int previousRows)=>
+            (Math.Max(columns,previousColumns),Math.Max(rows,previousRows));
+    }
+    public enum MasterDragAction { Ignore, Pan, MoveModule }
+    public static class MasterDragPolicy {
+        public static MasterDragAction Choose(bool movingModules,bool hitModule)=>
+            !movingModules?MasterDragAction.Pan:hitModule?MasterDragAction.MoveModule:MasterDragAction.Ignore;
     }
     // All controls and the diagram have separate fixed regions inside the native window.
     sealed class MasterLayoutSurface:MonoBehaviour {
         internal static readonly Color Accent=new Color(.97f,.78f,.42f);
         RectTransform root,header,footer;
         TMP_Text notice;
+        readonly Button[] zoomButtons=new Button[4];
+        Button navigateButton,moveButton;
         Vector2 lastSize;
         bool fitPending=true;
         public RectTransform Sidebar,Frame;
@@ -43,9 +52,23 @@ namespace EnusDE.Signaltechnik {
                     if(action==3)Fit();
                     else View.ZoomAt(action==2?1:View.Zoom*(action==0?.8f:1.25f),Scroll.viewport.TransformPoint(Scroll.viewport.rect.center));
                 });
+                zoomButtons[i]=button;
                 WorkspaceSurface.Place(button.GetComponent<RectTransform>(),new WorkspaceBox(left,0,widths[i],32));left+=widths[i]+6;
             }
             notice=WorkspaceSurface.Text(footer,"Status","",13);
+        }
+        internal void AddModes(Action<bool> change) {
+            navigateButton=EditorSurface.Button(Sidebar,LocalText.Select("Navigate","Navigieren"),()=>change(false));
+            moveButton=EditorSurface.Button(Sidebar,LocalText.Select("Move modules","Module verschieben"),()=>change(true));
+            WorkspaceSurface.Place(navigateButton.GetComponent<RectTransform>(),new WorkspaceBox(8,8,105,32));
+            WorkspaceSurface.Place(moveButton.GetComponent<RectTransform>(),new WorkspaceBox(119,8,145,32));
+        }
+        internal void ShowMode(bool moving) {
+            var selected=new Color(.18f,.42f,.48f);
+            navigateButton.targetGraphic.color=moving?WorkspaceSurface.Panel:selected;
+            moveButton.targetGraphic.color=moving?selected:WorkspaceSurface.Panel;
+            foreach(var button in zoomButtons)button.interactable=!moving;
+            Scroll.horizontalScrollbar.interactable=Scroll.verticalScrollbar.interactable=!moving;
         }
         public void SetInitialView(bool fit){fitPending=fit;if(!fit)StartCoroutine(Restore());}
         IEnumerator Restore(){yield return null;Canvas.ForceUpdateCanvases();RestoreView?.Invoke();}
@@ -66,35 +89,56 @@ namespace EnusDE.Signaltechnik {
             View.CenterOn(fit.CenterX,fit.CenterY);
         }
     }
-    sealed class MasterModuleDrag:MonoBehaviour,IInitializePotentialDragHandler,IBeginDragHandler,IDragHandler,IEndDragHandler {
+    // The overlay owns pointer events for the whole viewport, including the space outside the drawing.
+    sealed class MasterModuleDrag:MonoBehaviour,IPointerClickHandler,IScrollHandler,IInitializePotentialDragHandler,IBeginDragHandler,IDragHandler,IEndDragHandler {
         public PanelView View;public ScrollRect Scroll;
         public Func<int,int,DeskModule> Find;
         public Func<string,PanelDocument> Local;
         public Action<string,int,int> Commit;
-        public Func<bool> Alive;
+        public Func<bool> Alive,MovingModules;
         DeskModule module;Vector2 start;int targetX,targetY;RectTransform ghost;
+        MasterDragAction action;
+        PointerEventData panEvent;
         bool Point(PointerEventData e,Vector2 screen,out Vector2 local)=>RectTransformUtility.ScreenPointToLocalPointInRectangle(View.rectTransform,screen,e.pressEventCamera,out local);
-        public void OnInitializePotentialDrag(PointerEventData e){if(e.button==PointerEventData.InputButton.Left)Scroll.OnInitializePotentialDrag(e);}
+        public void OnPointerClick(PointerEventData e){if(Alive?.Invoke()==true)View.OnPointerClick(e);}
+        public void OnScroll(PointerEventData e){if(Alive?.Invoke()==true&&MovingModules?.Invoke()!=true)View.OnScroll(e);}
+        public void OnInitializePotentialDrag(PointerEventData e){if(e.button==PointerEventData.InputButton.Left)e.useDragThreshold=true;}
         public void OnBeginDrag(PointerEventData e) {
-            if(e.button!=PointerEventData.InputButton.Left||Alive?.Invoke()!=true||!Point(e,e.pressPosition,out start))return;
-            module=Find((int)Math.Floor(start.x/(PanelGeometry.CellWidth*View.Zoom)),(int)Math.Floor(-start.y/(PanelGeometry.CellHeight*View.Zoom)))?.Clone();
-            if(module==null){Scroll.OnBeginDrag(e);return;}
+            if(e.button!=PointerEventData.InputButton.Left||Alive?.Invoke()!=true)return;
+            CancelGesture();
+            bool moving=MovingModules?.Invoke()==true;
+            if(moving&&Point(e,e.pressPosition,out start))
+                module=Find((int)Math.Floor(start.x/(PanelGeometry.CellWidth*View.Zoom)),(int)Math.Floor(-start.y/(PanelGeometry.CellHeight*View.Zoom)))?.Clone();
+            action=MasterDragPolicy.Choose(moving,module!=null);
+            e.eligibleForClick=false;
+            if(action==MasterDragAction.Pan){panEvent=e;Scroll.OnInitializePotentialDrag(e);Scroll.OnBeginDrag(e);return;}
+            if(action!=MasterDragAction.MoveModule)return;
             Scroll.StopMovement();targetX=module.X;targetY=module.Y;
             ghost=WorkspaceSurface.Rect(View.transform,"Module move preview",new Color(.2f,.8f,.85f,.3f));ghost.GetComponent<Image>().raycastTarget=false;DrawGhost();
         }
         void DrawGhost(){var doc=Local(module.Desk);if(doc!=null)WorkspaceSurface.Place(ghost,new WorkspaceBox(targetX*PanelGeometry.CellWidth*View.Zoom,targetY*PanelGeometry.CellHeight*View.Zoom,doc.Columns*PanelGeometry.CellWidth*View.Zoom,doc.Rows*PanelGeometry.CellHeight*View.Zoom));}
         public void OnDrag(PointerEventData e) {
             if(e.button!=PointerEventData.InputButton.Left||Alive?.Invoke()!=true)return;
-            if(module==null){Scroll.OnDrag(e);return;}
+            if(action==MasterDragAction.Pan){Scroll.OnDrag(e);return;}
+            if(action!=MasterDragAction.MoveModule)return;
             if(!Point(e,e.position,out var now))return;
             targetX=module.X+Mathf.RoundToInt((now.x-start.x)/(PanelGeometry.CellWidth*View.Zoom));targetY=module.Y-Mathf.RoundToInt((now.y-start.y)/(PanelGeometry.CellHeight*View.Zoom));DrawGhost();
         }
         public void OnEndDrag(PointerEventData e) {
             if(e.button!=PointerEventData.InputButton.Left)return;
-            if(module==null){Scroll.OnEndDrag(e);return;}
-            var moved=module;module=null;if(ghost!=null)Destroy(ghost.gameObject);ghost=null;
-            if(Alive?.Invoke()==true&&(targetX!=moved.X||targetY!=moved.Y))Commit(moved.Desk,targetX,targetY);
+            var moved=module;
+            if(action==MasterDragAction.MoveModule&&Alive?.Invoke()==true)OnDrag(e);
+            bool commit=action==MasterDragAction.MoveModule&&Alive?.Invoke()==true&&
+                RectTransformUtility.RectangleContainsScreenPoint(Scroll.viewport,e.position,e.pressEventCamera)&&
+                (targetX!=moved.X||targetY!=moved.Y);
+            CancelGesture();
+            if(commit)Commit(moved.Desk,targetX,targetY);
         }
-        void OnDisable(){module=null;if(ghost!=null)Destroy(ghost.gameObject);ghost=null;}
+        public void CancelGesture(){
+            if(panEvent!=null&&Scroll!=null)Scroll.OnEndDrag(panEvent);
+            panEvent=null;module=null;action=MasterDragAction.Ignore;
+            if(ghost!=null){ghost.gameObject.SetActive(false);Destroy(ghost.gameObject);ghost=null;}
+        }
+        void OnDisable()=>CancelGesture();
     }
 }

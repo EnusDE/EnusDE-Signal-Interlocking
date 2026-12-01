@@ -26,10 +26,10 @@ namespace EnusDE.Signaltechnik {
         void BuildAutomaticCircuitDetection(UIPanelBuilder c,string desk,PanelTile field) {
             if(field==null||!CircuitDiagramAssignment.RailField(field)&&field.Kind!=PanelTileKind.Signal)return;
             int x=field.X,y=field.Y;
-            c.AddSection(LocalText.Get("Gleisabschnitt automatisch erkennen"));
+            c.AddContextHelp(LocalText.Get("Gleisabschnitt automatisch erkennen"),
+                LocalText.Get("Sucht vom Feld bis zu den nächsten eingerichteten GFM-Grenzen. Kein Überqueren von Weichen. Weichengrenzen werden nur bei aktivierter Weichen-GFM angeboten. Vorschläge ändern noch keine Zuordnung.")+"\n\n"+
+                LocalText.Select("Search length only filters proposals. Occupancy always covers the complete saved boundary-to-boundary section until the whole train has left it.","Die Suchlänge filtert nur Vorschläge. Die Belegung gilt immer für den vollständig gespeicherten Abschnitt zwischen den Grenzen, bis der ganze Zug ihn verlassen hat."));
             c.AddField(LocalText.Select("Optional search length (m)","Optionale Suchlänge (m)"),c.AddInputField(automaticCircuitLimit,v=>automaticCircuitLimit=v,LocalText.Select("Empty: no length filter","Leer: kein Längenfilter"),10));
-            c.AddLabel(LocalText.Select("Search length only filters proposals. Occupancy always covers the complete saved boundary-to-boundary section until the whole train has left it.","Die Suchlänge filtert nur Vorschläge. Die Belegung gilt immer für den vollständig gespeicherten Abschnitt zwischen den Grenzen, bis der ganze Zug ihn verlassen hat."));
-            c.AddLabel(LocalText.Get("Sucht vom Feld bis zu den nächsten eingerichteten GFM-Grenzen. Kein Überqueren von Weichen. Weichengrenzen werden nur bei aktivierter Weichen-GFM angeboten. Vorschläge ändern noch keine Zuordnung."));
             c.AddButton(LocalText.Get("Gleisabschnitt erkennen"),()=>Act(()=>{
                 RequirePanelEdit();if(deskId!=desk)throw new InvalidOperationException("Feld erneut auswählen.");
                 double limit=double.PositiveInfinity;
@@ -53,7 +53,7 @@ namespace EnusDE.Signaltechnik {
             if(automaticCircuitDesk!=desk||automaticCircuitX!=x||automaticCircuitY!=y||automaticCircuitProposals.Count==0)return;
             c.AddSearchChoice(LocalText.Get("Erkannte Abschnitte"),automaticCircuitProposals.Select(p=>BoundaryCaption(p.A)+" → "+BoundaryCaption(p.B)+" · "+SignUnits.Number(Math.Round(p.Path.Length,1))+" m · "+p.Fields+" Felder").ToList(),automaticCircuitChoice,i=>{automaticCircuitChoice=i;RefreshWorkspaceFields();});
             var chosen=automaticCircuitProposals[automaticCircuitChoice];
-            c.AddLabel(LocalText.Get("Übernehmen ordnet den gesamten gezeichneten Abschnitt einschließlich Zugnummernfeldern und inneren Signal-/Weichenseiten zu. Außenliegende Seiten bleiben erhalten."));
+            c.AddContextHelp(LocalText.Select("Apply to the diagram","Zuordnung übernehmen"),LocalText.Get("Übernehmen ordnet den gesamten gezeichneten Abschnitt einschließlich Zugnummernfeldern und inneren Signal-/Weichenseiten zu. Außenliegende Seiten bleiben erhalten."));
             c.AddButton(LocalText.Get("Vorschlag übernehmen"),()=>Act(()=>{
                 RequirePanelEdit();if(deskId!=desk)throw new InvalidOperationException("Feld erneut auswählen.");
                 var block=new TrackBlock{Id="c:"+Guid.NewGuid().ToString("N"),Name=BoundaryCaption(chosen.A)+" → "+BoundaryCaption(chosen.B),BoundaryA=chosen.A,BoundaryB=chosen.B,Path=chosen.Path.Sections};

@@ -54,7 +54,7 @@ namespace EnusDE.Signaltechnik {
                     i=>{draft.SearchCloseKey=DiagnosticSettings.SearchCloseKeys[i];dirty=true;});
             },ExpandableStyle.SectionHeader);
             b.AddExpandable(LocalText.Get("Optionale lokale Diagnose"),diagnosticsExpanded,diagnostics=>{
-                diagnostics.AddLabel(LocalText.Get("Erfassen schaltet Messung und Aufzeichnung. Anzeigen blendet Informationen im Diagnosefenster ein. Abgeschaltete Erfassung wird dort als aus angezeigt."));
+                diagnostics.AddContextHelp(LocalText.Select("Recording and display","Erfassung und Anzeige"),LocalText.Get("Erfassen schaltet Messung und Aufzeichnung. Anzeigen blendet Informationen im Diagnosefenster ein. Abgeschaltete Erfassung wird dort als aus angezeigt."));
                 Toggle(diagnostics,LocalText.Get("Hintergrundaufzeichnung"),()=>draft.Recording,v=>draft.Recording=v);
                 Toggle(diagnostics,LocalText.Get("Auf diesem Rechner auch als Mitspieler aufzeichnen"),()=>draft.RecordOnClients,v=>draft.RecordOnClients=v);
                 Toggle(diagnostics,LocalText.Get("Aufzeichnungsstatus anzeigen"),()=>draft.ShowRecorder,v=>draft.ShowRecorder=v);
@@ -100,9 +100,9 @@ namespace EnusDE.Signaltechnik {
         }
         void MarkerSettings(UIPanelBuilder b) {
             b.AddLabel(Entry.Shared?.PresentationStatus??LocalText.Select("Experimental presentation packs: load a world for status.","Experimentelle Darstellungspakete: Welt für Status laden."));
-            b.AddLabel(LocalText.Select("Console-only experiment. Installed packs need a separate world test license. Existing models remain visible when disabled; a missing pack uses built-in signals.","Experiment nur per Konsole. Installierte Pakete benötigen eine eigene Welt-Testlizenz. Bestehende Modelle bleiben beim Abschalten sichtbar; fehlende Pakete verwenden eingebaute Signale."));
+            b.AddContextHelp(LocalText.Select("Presentation packs","Darstellungspakete"),LocalText.Select("Console-only experiment. Installed packs need a separate world test license. Existing models remain visible when disabled; a missing pack uses built-in signals.","Experiment nur per Konsole. Installierte Pakete benötigen eine eigene Welt-Testlizenz. Bestehende Modelle bleiben beim Abschalten sichtbar; fehlende Pakete verwenden eingebaute Signale."));
             Toggle(b,LocalText.Select("Build new signals with a GFM box","Neue Signale mit GFM-Kasten bauen"),()=>draft.Markers.NewSignalsWithGfm,v=>draft.Markers.NewSignalsWithGfm=v);
-            b.AddLabel(LocalText.Select("Applies to new signals only. Existing boxes are retained. A box defines a boundary; complete sections still need valid boundary pairs and track recognition.","Gilt nur für neue Signale. Vorhandene Kästen bleiben erhalten. Ein Kasten definiert eine Grenze; vollständige Abschnitte benötigen passende Grenzpaare und Gleiserkennung."));
+            b.AddContextHelp(LocalText.Select("Track detection for new signals","Gleisfreimeldung für neue Signale"),LocalText.Select("Applies to new signals only. Existing boxes are retained. A box defines a boundary; complete sections still need valid boundary pairs and track recognition.","Gilt nur für neue Signale. Vorhandene Kästen bleiben erhalten. Ein Kasten definiert eine Grenze; vollständige Abschnitte benötigen passende Grenzpaare und Gleiserkennung."));
             Toggle(b,LocalText.Select("Enable Hl signal system (Test)","Hl-Signalsystem aktivieren (Test)"),()=>draft.Markers.EnableHlSignalsTest,v=>draft.Markers.EnableHlSignalsTest=v);
             b.AddLabel(LocalText.Select("Enables new Hl test builds and conversions. Existing Hl signals remain operational when this option is off. Native AI speed handling is unchanged.","Schaltet neue Hl-Testbauten und Umrüstungen frei. Bereits gebaute Hl-Signale bleiben beim Ausschalten betriebsfähig. Die native KI-Geschwindigkeitsbehandlung bleibt unverändert."));
             b.AddLabel(LocalText.Get("Automatische Gleisbild-Vorschläge werden überarbeitet. Diese Version zeichnet oder ersetzt keine Tafel automatisch; die Abschnittserkennung bleibt aktiv."));
@@ -112,10 +112,10 @@ namespace EnusDE.Signaltechnik {
             Choose(b,LocalText.Get("Helligkeit der Signallinsen"),new double[]{1,2,4,6,8,12,18,24},draft.Markers.Glow.Radiance,v=>draft.Markers.Glow.Radiance=v,"×");
             Toggle(b,LocalText.Get("Farbigen Lichthof anzeigen"),()=>draft.Markers.Glow.Halo,v=>draft.Markers.Glow.Halo=v);
             Choose(b,LocalText.Get("Stärke des Lichthofs"),new double[]{.1,.25,.5,.75,1,1.5,2},draft.Markers.Glow.HaloStrength,v=>draft.Markers.Glow.HaloStrength=v,"×");
-            b.AddLabel(LocalText.Get("Rot, Grün, Gelb und Weiß folgen dem tatsächlich angezeigten Signalbegriff. Die Darstellung ist pro Rechner einstellbar; Änderungen unten anwenden und speichern."));
+            b.AddContextHelp(LocalText.Select("Signal colours","Signalfarben"),LocalText.Get("Rot, Grün, Gelb und Weiß folgen dem tatsächlich angezeigten Signalbegriff. Die Darstellung ist pro Rechner einstellbar; Änderungen unten anwenden und speichern."));
             b.AddLabel(LocalText.Select("The clock-toolbar launcher remains available for settings, including before construction is unlocked.","Das Auswahlfenster an der Uhrleiste bleibt für Einstellungen erreichbar, auch vor der Baufreischaltung."));
             Toggle(b,LocalText.Get("Spieler- und erkannte Karten-Geschwindigkeitsschilder an Einheit anpassen"),()=>draft.Markers.AdaptExistingSpeedSigns,v=>draft.Markers.AdaptExistingSpeedSigns=v);
-            b.AddLabel(LocalText.Get("Schildeinheit folgt nur lesend der Auswahl Geschwindigkeit des Übersetzungsmods. Ohne Einstellung: mph. Keine Änderung gespeicherter Spielgeschwindigkeiten."));
+            b.AddContextHelp(LocalText.Select("Speed units","Geschwindigkeitseinheiten"),LocalText.Get("Schildeinheit folgt nur lesend der Auswahl Geschwindigkeit des Übersetzungsmods. Ohne Einstellung: mph. Keine Änderung gespeicherter Spielgeschwindigkeiten."));
         }
         void PlacementSettings(UIPanelBuilder b) {
             b.AddLabel(LocalText.Get("Vorgaben für neue Signale, Schilder und Grenzzeichen. Bestehende Objekte behalten ihre gespeicherte Position."));

@@ -35,6 +35,13 @@ namespace EnusDE.Signaltechnik {
             else if(kind=="FS"){line(3,8,12,8);line(12,8,21,23);line(21,23,29,23);line(3,23,12,23);line(12,23,21,8);line(21,8,29,8);line(4,5,4,11);line(28,20,28,26);}
             else if(kind=="BAU"){line(8,5,21,22);line(5,8,18,25);line(16,27,24,19);line(18,29,27,20);line(24,19,27,20);line(16,27,18,29);}
             else if(kind=="ID"){line(3,6,29,6);line(29,6,29,26);line(29,26,3,26);line(3,26,3,6);line(9,10,9,22);line(16,10,16,22);line(16,22,22,19);line(22,19,22,13);line(22,13,16,10);}
+            else if(kind=="HELP"){
+                for(int side=0;side<16;side++){
+                    double a=side*Math.PI/8,b=(side+1)*Math.PI/8;
+                    line(16+12*(float)Math.Cos(a),16+12*(float)Math.Sin(a),16+12*(float)Math.Cos(b),16+12*(float)Math.Sin(b));
+                }
+                line(16,23,16,15);line(16,11,16,9);
+            }
             else if(kind=="REQUESTS"){line(4,7,18,7);line(4,14,18,14);line(4,21,24,21);line(24,21,20,17);line(24,21,20,25);}
             else if(kind=="DUTY"){line(6,5,26,5);line(6,16,26,16);line(6,27,26,27);line(11,2,11,8);line(21,13,21,19);line(15,24,15,30);}
             else if(kind=="NUMBERS"){line(12,26,8,6);line(24,26,20,6);line(5,13,27,13);line(7,20,29,20);}

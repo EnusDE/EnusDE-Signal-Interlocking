@@ -28,7 +28,7 @@ namespace EnusDE.Signaltechnik {
         void BuildLineNumberOverview(UIPanelBuilder c,LineTrackDefinition draft,Func<bool> current) {
             var line=desks.FreeLines.FirstOrDefault(l=>l.Id==draft.Id);if(line==null)return;
             c.AddSection(WindowText("Compact train-number overview","Kompakte Zugnummernübersicht"));
-            c.AddLabel(WindowText("Optional read-only number strip. No additional block installation or full line copy is required at the receiving interlocking. The existing source fields provide the numbers; this view grants no route authority.","Optionale, schreibgeschützte Nummernleiste. Am empfangenden Stellwerk ist dafür keine zusätzliche Blockanlage oder vollständige Streckenkopie nötig. Die vorhandenen Quellenfelder liefern die Nummern; diese Ansicht erteilt keine Fahrtfreigabe."));
+            c.AddContextHelp(LocalText.Select("Number overview","Zugnummernübersicht"),WindowText("Optional read-only number strip. No additional block installation or full line copy is required at the receiving interlocking. The existing source fields provide the numbers; this view grants no route authority.","Optionale, schreibgeschützte Nummernleiste. Am empfangenden Stellwerk ist dafür keine zusätzliche Blockanlage oder vollständige Streckenkopie nötig. Die vorhandenen Quellenfelder liefern die Nummern; diese Ansicht erteilt keine Fahrtfreigabe."));
             if(overviewLine!=line.Id||!desks.Desks.Any(d=>d.Id==overviewDesk)){overviewLine=line.Id;overviewDesk=deskId;LoadOverviewSources(line);}
             if(overviewGroup!=null&&!desks.Desks.Single(d=>d.Id==overviewDesk).Panel.Areas.Any(a=>a.Id==overviewGroup&&a.NumberLine==line.Id))LoadOverviewSources(line);
             int generation=overviewGeneration;bool fresh()=>current()&&generation==overviewGeneration;
@@ -46,7 +46,7 @@ namespace EnusDE.Signaltechnik {
             }
             c.AddButton(WindowText("Use block order A → B","Blockreihenfolge A → B übernehmen"),()=>Act(()=>Automatic(false)));
             c.AddButton(WindowText("Use block order B → A","Blockreihenfolge B → A übernehmen"),()=>Act(()=>Automatic(true)));
-            c.AddLabel(WindowText("A / B follow the line's configured neighbours. Each slot can also mirror an original field from a manually built diagram. For a one-field arrival announcement choose the last block in the travel direction.","A / B entsprechen den eingerichteten Nachbarbetriebsstellen. Jeder Platz kann auch ein ursprüngliches Feld eines selbst gebauten Gleisbilds spiegeln. Für eine einfeldrige Ankunftsvoranzeige den letzten Block in Fahrtrichtung wählen."));
+            c.AddContextHelp(LocalText.Select("Display sources","Anzeigequellen"),WindowText("A / B follow the line's configured neighbours. Each slot can also mirror an original field from a manually built diagram. For a one-field arrival announcement choose the last block in the travel direction.","A / B entsprechen den eingerichteten Nachbarbetriebsstellen. Jeder Platz kann auch ein ursprüngliches Feld eines selbst gebauten Gleisbilds spiegeln. Für eine einfeldrige Ankunftsvoranzeige den letzten Block in Fahrtrichtung wählen."));
             c.AddField(WindowText("Neighbour A","Nachbarbetriebsstelle A"),LineStationCode(line.StationA));
             c.AddField(WindowText("Neighbour B","Nachbarbetriebsstelle B"),LineStationCode(line.StationB));
             var sources=LineNumberOverview.Sources(desks);
@@ -64,7 +64,7 @@ namespace EnusDE.Signaltechnik {
             if(overviewGroup!=null)c.AddButton(WindowText("Remove this overview only","Nur diese Übersicht entfernen"),()=>Act(()=>{
                 if(!fresh())return;RequirePanelEdit();var next=LineNumberOverview.Delete(desks,overviewDesk,overviewGroup);LoadOverviewSources(line);CommitNumberOverview(next);status=WindowText("Number overview removed. Sources and block installation retained.","Zugnummernübersicht entfernt. Quellen und Blockanlage bleiben erhalten.");RefreshWorkspaceFields();
             }));
-            c.AddLabel(WindowText("After placing: drag any field in Select mode to move the complete strip. Missing sources display ?. Number transfer into a station track still requires the existing verified passage and receiving-field setup.","Nach dem Platzieren: Im Auswahlmodus ein Feld greifen, um die ganze Leiste zu verschieben. Fehlende Quellen zeigen ?. Die Nummernübergabe in ein Bahnhofsgleis benötigt weiterhin die bestehende bestätigte Durchfahrt und eingerichtete Empfangsfelder."));
+            c.AddContextHelp(LocalText.Select("Placement and number transfer","Platzierung und Nummernübergabe"),WindowText("After placing: drag any field in Select mode to move the complete strip. Missing sources display ?. Number transfer into a station track still requires the existing verified passage and receiving-field setup.","Nach dem Platzieren: Im Auswahlmodus ein Feld greifen, um die ganze Leiste zu verschieben. Fehlende Quellen zeigen ?. Die Nummernübergabe in ein Bahnhofsgleis benötigt weiterhin die bestehende bestätigte Durchfahrt und eingerichtete Empfangsfelder."));
         }
     }
 }

@@ -115,7 +115,7 @@ namespace EnusDE.Signaltechnik {
             if(clipboard!=null&&clipboard.WorldKey==scope)c.AddButton(LocalText.Get("Kopierten Bereich hier einfügen …"),()=>{ResetEditor();editorMode=2;pastePending=true;status=LocalText.Get("Freie linke obere Zielecke anklicken.");RefreshWorkspaceFields();});
             if(CurrentDesk?.Global!=true)c.AddButton(LocalText.Get("Diesen Bereich ins ESTW übernehmen …"),()=>Act(()=>PasteInto(desks.Desks.Single(d=>d.Global).Id)));
             var targets=desks.Desks.Where(d=>d.Id!=deskId).ToArray();if(targets.Length>0){if(!targets.Any(d=>d.Id==transferTarget))transferTarget=targets[0].Id;c.AddSearchChoice(LocalText.Get("Vorhandenes Zielstellwerk"),targets.Select(d=>d.Code+" · "+d.Name).ToList(),Array.FindIndex(targets,d=>d.Id==transferTarget),i=>transferTarget=targets[i].Id);c.AddButton(LocalText.Get("Bereich ins Zielstellwerk übernehmen …"),()=>Act(()=>PasteInto(transferTarget)));}
-            c.AddLabel(LocalText.Get("Übernommen wird eine unabhängige Zeichnung mit denselben Spiel-IDs. Spätere Geometrieänderungen werden nicht automatisch zwischen den Tafeln gespiegelt."));
+            c.AddContextHelp(WindowText("Copy diagram region","Zeichnungsbereich kopieren"),LocalText.Get("Übernommen wird eine unabhängige Zeichnung mit denselben Spiel-IDs. Spätere Geometrieänderungen werden nicht automatisch zwischen den Tafeln gespiegelt."));
         }
         void ChangeZoom(float value) {
             value=Mathf.Clamp(value,CurrentDesk?.IsMaster==true?.005f:.025f,2);
@@ -171,7 +171,7 @@ namespace EnusDE.Signaltechnik {
                 if(!NumberMirrors.IsMirror(draft))BuildSignalSearch(c,binding);
                 if(draft.Kind==PanelTileKind.Signal) {
                     c.AddFieldToggle(WindowText("Neighbour signal · display only","Nachbarsignal · nur anzeigen"),()=>draft.ReadOnlySignal,v=>binding.Do(()=>draft.ReadOnlySignal=v),true);
-                    if(draft.ReadOnlySignal)c.AddLabel(WindowText("Aspect and GFM occupancy remain visible. Signal operation stays with the owning interlocking.","Signalzustand und GFM-Belegung bleiben sichtbar. Die Bedienung verbleibt beim zuständigen Stellwerk."));
+                    if(draft.ReadOnlySignal)c.AddContextHelp(WindowText("Neighbour signal","Nachbarsignal"),WindowText("Aspect and GFM occupancy remain visible. Signal operation stays with the owning interlocking.","Signalzustand und GFM-Belegung bleiben sichtbar. Die Bedienung verbleibt beim zuständigen Stellwerk."));
                 }
                 if(draft.Kind==PanelTileKind.Signal&&!draft.ReadOnlySignal&&Object(draft.Reference)?.Kind==MarkerRecord.Main) {
                     string roleSignal=draft.Reference,roleDesk=deskId;
@@ -191,7 +191,7 @@ namespace EnusDE.Signaltechnik {
             else if(draft.Kind==PanelTileKind.Switch){
                 c.AddField(LocalText.Get("Weiche"),PointAssignments.Caption(desks,draft.Reference));
                 c.AddField(LocalText.Get("Aktuelle Lage"),()=>PointPosition(draft.Reference),UIPanelBuilder.Frequency.Periodic);
-                c.AddLabel(LocalText.Get("Im Spiel nahe der gewünschten Weiche rechtsklicken → Weiche zuordnen. Zielstellwerk wählen, hier das Feld rechtsklicken → Zuordnung übernehmen."));
+                    c.AddContextHelp(WindowText("Link a point","Weiche zuordnen"),LocalText.Get("Im Spiel nahe der gewünschten Weiche rechtsklicken → Weiche zuordnen. Zielstellwerk wählen, hier das Feld rechtsklicken → Zuordnung übernehmen."));
                 if(assigningPoint)c.AddButton(LocalText.Get("Vorgemerkte Weiche diesem Feld zuordnen"),()=>binding.Do(()=>Act(()=>AcceptPoint(draft.X,draft.Y))));
                 if(!string.IsNullOrEmpty(switchPicked))c.AddButton(LocalText.Get("Zuletzt in der Spielwelt gewählte Weiche übernehmen"),()=>binding.Do(()=>{draft.Reference=switchPicked;RefreshWorkspaceFields();}));
                 if(PanelConnections.Count(draft.Ports)==3){int stem,normal,branch;PanelConnections.Arms(draft,out stem,out normal,out branch);var ports=Enumerable.Range(0,8).Where(i=>(draft.Ports&(1<<i))!=0).ToArray();c.AddField(LocalText.Get("Stammast im Symbol"),c.AddDropdown(ports.Select(i=>PanelConnections.Name(draft,i)).ToList(),Array.FindIndex(ports,i=>(1<<i)==stem),i=>binding.Do(()=>{draft.Stem=1<<ports[i];draft.Normal=0;RefreshWorkspaceFields();})));var choices=ports.Where(i=>(1<<i)!=stem).ToArray();c.AddField(LocalText.Get("Grundstellungsast im Symbol"),c.AddDropdown(choices.Select(i=>PanelConnections.Name(draft,i)).ToList(),Array.FindIndex(choices,i=>(1<<i)==normal),i=>binding.Do(()=>draft.Normal=1<<choices[i])));}
@@ -200,7 +200,7 @@ namespace EnusDE.Signaltechnik {
                     BuildBoundarySymbol(c,binding);
                     if(!NumberMirrors.IsMirror(draft))BuildCircuitEditor(c,new PanelRegion{X=draft.X,Y=draft.Y});
                 }
-                c.AddLabel(LocalText.Get("Für Besetztanzeigen ein reales Gleis zuordnen: Rechtsklick im Spiel → Gleis-/Weichenkennungen, dann hier übernehmen."));
+                c.AddContextHelp(WindowText("Link track occupancy","Besetztanzeige zuordnen"),LocalText.Get("Für Besetztanzeigen ein reales Gleis zuordnen: Rechtsklick im Spiel → Gleis-/Weichenkennungen, dann hier übernehmen."));
                 if(!string.IsNullOrEmpty(trackPicked))c.AddButton(LocalText.Get("Zuletzt in der Spielwelt angeklicktes Gleis übernehmen"),()=>binding.Do(()=>{var segment=Track.Graph.Shared?.GetSegment(trackPicked);if(segment!=null){segmentInput=segment.id;fromInput="0";toInput=SignUnits.Number(segment.GetLength());RefreshWorkspaceFields();}}));
                 c.AddField(LocalText.Get("Gleis-ID"),c.AddInputField(segmentInput,v=>binding.Do(()=>segmentInput=v),"Leer: reine Zeichnung",128));c.AddField(LocalText.Get("Von Meter (ab Ende A)"),c.AddInputField(fromInput,v=>binding.Do(()=>fromInput=v),"0",24));c.AddField(LocalText.Get("Bis Meter (ab Ende A)"),c.AddInputField(toInput,v=>binding.Do(()=>toInput=v),"Gleislänge",24));
             }
@@ -232,7 +232,7 @@ namespace EnusDE.Signaltechnik {
                 }));
                 return;
             }
-            c.AddLabel(LocalText.Get("Start und Hilfsziel sind getrennte Tasten. Das Ziel liegt im Gleisbild hinter der Starttaste und zeigt in die Gegenrichtung. Es erzeugt kein zusätzliches Signal."));
+            c.AddContextHelp(WindowText("Auxiliary destination","Hilfsziel"),LocalText.Get("Start und Hilfsziel sind getrennte Tasten. Das Ziel liegt im Gleisbild hinter der Starttaste und zeigt in die Gegenrichtung. Es erzeugt kein zusätzliches Signal."));
             c.AddField(LocalText.Get("Zielbezeichnung"),c.AddInputField(draft.Target.Name,v=>binding.Do(()=>{draft.Target.Name=v;panelView?.Refresh();}),"Rangierziel",48));
             BuildAuxiliaryEditor(c,binding);
             c.AddButton(LocalText.Get("Hilfszieltaste entfernen"),()=>binding.Do(()=>{draft.Target=null;LoadTargetFields(draft);RefreshWorkspaceFields();panelView?.Refresh();}));

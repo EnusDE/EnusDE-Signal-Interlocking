@@ -14,11 +14,16 @@ namespace EnusDE.Signaltechnik {
         PanelView masterLayoutView;ScrollRect masterLayoutScroll;
         PopupMenu masterLayoutPopup;
         string masterLayoutDesk,masterLayoutModule,masterLayoutMessage;
-        bool masterLayoutFit=true;float masterLayoutZoom=1;Vector2 masterLayoutPosition=new Vector2(0,1);
+        bool masterLayoutFit=true,masterLayoutMoving;
+        float masterLayoutZoom=1;
+        Vector2 masterLayoutPosition;
+        int masterLayoutColumns,masterLayoutRows;
         void PrepareMasterLayout(string id) {
             if(masterLayoutDesk!=id)masterLayoutModule=null;
             masterLayoutDesk=id;
             masterLayoutFit=true;
+            masterLayoutMoving=false;
+            masterLayoutColumns=masterLayoutRows=0;
             masterLayoutMessage=null;
         }
         void OpenMasterLayout() {
@@ -42,14 +47,23 @@ namespace EnusDE.Signaltechnik {
             var root=masterLayoutRoot=WorkspaceSurface.Rect(window.transform,"Master module layout");CoverGameViewport(window,root);root.SetAsLastSibling();
             bool Alive()=>editingWorkspace&&panelPage==16&&PanelVisible&&scope==worldScope&&root==masterLayoutRoot&&root.gameObject.activeInHierarchy&&target==deskId&&target==masterLayoutDesk;
             void Check(){RequireEdit();if(!Alive()||Entry.Shared.ConfigurationVersion!=version)throw new InvalidOperationException(WindowText("The module layout changed. Refresh this view before editing.","Modulanordnung wurde geändert. Vor dem Bearbeiten die Ansicht aktualisieren."));}
-            void Refresh(){if(masterLayoutView!=null)masterLayoutZoom=masterLayoutView.Zoom;if(masterLayoutScroll!=null)masterLayoutPosition=masterLayoutScroll.normalizedPosition;CustomWindowHandle.Create(WindowId)?.SetNeedsRebuild();}
+            void Refresh(){
+                if(masterLayoutView!=null)masterLayoutZoom=masterLayoutView.Zoom;
+                if(masterLayoutScroll?.content!=null)masterLayoutPosition=masterLayoutScroll.content.anchoredPosition;
+                CustomWindowHandle.Create(WindowId)?.SetNeedsRebuild();
+            }
             void Edit(string id)=>Act(()=>{Check();OpenEditorCatalogue();EnterEditorDesk(id);});
             void Unlink(string id)=>Act(()=>{Check();SaveAutomation(d=>d.Modules.RemoveAll(m=>m.Desk==id&&MasterDiagram.Owner(d,m)==target));masterLayoutMessage=WindowText("Module unlinked; its local diagram is retained.","Modul gelöst; das örtliche Gleisbild bleibt erhalten.");Refresh();});
             var surface=root.gameObject.AddComponent<MasterLayoutSurface>();
             surface.Initialize(root,WindowText("ESTW · Edit overview","ESTW · Übersicht bearbeiten"),master.Code+" · "+master.Name);
             BuildWorkspaceCommands(surface.Header,true,upperRow:true);
-            surface.Notice=()=>workspaceActionError??masterLayoutMessage??WindowText("Select a local interlocking on the left. Drag a module in the overview to move it.","Ortsstellwerk links auswählen. Zum Verschieben das Modul in der Übersicht ziehen.");
-            var document=MasterDiagram.Project(desks,target,true);surface.Document=document;
+            surface.Notice=()=>workspaceActionError??masterLayoutMessage??(masterLayoutMoving?
+                WindowText("Drag a module to move it.","Ein Modul zum Verschieben ziehen."):
+                WindowText("Drag to pan. Click a module to select it.","Ziehen verschiebt den Ausschnitt. Klick wählt ein Modul aus."));
+            var document=MasterDiagram.Project(desks,target,true);
+            (masterLayoutColumns,masterLayoutRows)=MasterLayoutGeometry.RetainExtent(document.Columns,document.Rows,masterLayoutColumns,masterLayoutRows);
+            document.Columns=masterLayoutColumns;document.Rows=masterLayoutRows;
+            surface.Document=document;
             var viewport=WorkspaceSurface.Rect(surface.Frame,"Module viewport");WorkspaceSurface.Fill(viewport,0,0,12,12);viewport.gameObject.AddComponent<RectMask2D>();
             var scroll=masterLayoutScroll=surface.Frame.gameObject.AddComponent<ScrollRect>();scroll.viewport=viewport;scroll.horizontal=scroll.vertical=true;scroll.inertia=false;scroll.movementType=ScrollRect.MovementType.Clamped;
             var drawing=WorkspaceSurface.Rect(viewport,"Linked module diagram");var view=masterLayoutView=drawing.gameObject.AddComponent<PanelView>();
@@ -60,7 +74,7 @@ namespace EnusDE.Signaltechnik {
                 if(!Alive())return;
                 masterLayoutModule=id;masterLayoutMessage=null;
                 var area=Selection();
-                if(focus&&area!=null)surface.Fit(area);
+                if(focus&&area!=null&&!masterLayoutMoving)surface.Fit(area);
                 else view.Refresh();
                 section?.SetNeedsRebuild();
                 surface.ThemeSoon();
@@ -83,7 +97,7 @@ namespace EnusDE.Signaltechnik {
                     c.AddButton(WindowText("Edit local track diagram","Örtliches Gleisbild bearbeiten"),()=>Edit(id));
                     if(linked.Contains(id))c.AddButton(WindowText("Unlink from this ESTW","Aus diesem ESTW lösen"),()=>Unlink(id));
                     else c.AddButton(WindowText("Link into this ESTW","In dieses ESTW einbinden"),()=>Act(()=>{
-                        Check();SaveAutomation(d=>d.Modules.Add(MasterDiagram.Suggest(d,id,target)));masterLayoutFit=true;Refresh();
+                        Check();SaveAutomation(d=>d.Modules.Add(MasterDiagram.Suggest(d,id,target)));masterLayoutFit=!masterLayoutMoving;Refresh();
                     }));
                 }
                 c.AddSection(WindowText("Linked local interlockings","Eingebundene Ortsstellwerke")+" ("+linked.Count+")");
@@ -94,7 +108,7 @@ namespace EnusDE.Signaltechnik {
                 foreach(var local in available)c.AddButton(local.Code+" · "+local.Name,()=>SelectModule(local.Id,false));
             }
             var controls=builder.VScrollView(c=>section=c.AddRebuildableSection(BuildControls));
-            controls.SetParent(surface.Sidebar,false);WorkspaceSurface.Fill(controls,8,8,8,8);
+            controls.SetParent(surface.Sidebar,false);WorkspaceSurface.Fill(controls,8,48,8,8);
             (controls.GetComponent<LayoutElement>()??controls.gameObject.AddComponent<LayoutElement>()).ignoreLayout=true;
             surface.ThemeSoon();
             PanelVisual Read(int x,int y){var tile=document.At(x,y);var signal=tile==null?null:Object(tile.Reference);return new PanelVisual{Rail=Color.gray,Lamp=Color.red,Unknown=true,Caption=tile?.Kind==PanelTileKind.Signal?signal?.DisplayTitle??tile.Reference:tile?.Kind==PanelTileKind.Switch?PointAssignments.Caption(desks,tile.Reference):tile?.Label??"",ShuntOnly=signal?.Kind==MarkerRecord.Shunt,Distant=signal?.Kind==MarkerRecord.Distant};}
@@ -106,11 +120,27 @@ namespace EnusDE.Signaltechnik {
             }
             view.Initialize(document,Read,(x,y,half)=>{var module=Hit(x,y);if(module!=null)SelectModule(module.Desk,false);},Alive,Context,
                 v=>view.ZoomAt(v,view.WheelAnchor??viewport.TransformPoint(viewport.rect.center)),()=>null,Selection,true,false);
+            view.raycastTarget=false;
             MasterLinkGraphic.Attach(view,desks,target,true);
-            scroll.content=drawing;view.SetZoom(masterLayoutZoom);view.AttachScroll(scroll);scroll.horizontalScrollbar=WorkspaceBar(surface.Frame,false);scroll.verticalScrollbar=WorkspaceBar(surface.Frame,true);
-            surface.View=view;surface.Scroll=scroll;surface.RestoreView=()=>{if(Alive())scroll.normalizedPosition=masterLayoutPosition;};surface.SetInitialView(masterLayoutFit);masterLayoutFit=false;
-            var drag=drawing.gameObject.AddComponent<MasterModuleDrag>();drag.View=view;drag.Scroll=scroll;drag.Find=Hit;drag.Alive=()=>Alive()&&Entry.Shared.ConfigurationVersion==version;drag.Local=id=>desks.Desks.FirstOrDefault(d=>d.Id==id)?.Panel;
+            scroll.content=drawing;view.SetZoom(masterLayoutZoom);
+            if(!masterLayoutFit)drawing.anchoredPosition=masterLayoutPosition;
+            view.AttachScroll(scroll);scroll.horizontalScrollbar=WorkspaceBar(surface.Frame,false);scroll.verticalScrollbar=WorkspaceBar(surface.Frame,true);
+            surface.View=view;surface.Scroll=scroll;
+            surface.RestoreView=()=>{if(Alive()){drawing.anchoredPosition=masterLayoutPosition;view.Refresh();}};
+            surface.SetInitialView(masterLayoutFit);masterLayoutFit=false;
+            var input=WorkspaceSurface.Rect(viewport,"Module input",Color.clear);WorkspaceSurface.Fill(input);
+            var drag=input.gameObject.AddComponent<MasterModuleDrag>();drag.View=view;drag.Scroll=scroll;drag.Find=Hit;drag.Alive=()=>Alive()&&Entry.Shared.ConfigurationVersion==version;drag.Local=id=>desks.Desks.FirstOrDefault(d=>d.Id==id)?.Panel;
+            drag.MovingModules=()=>masterLayoutMoving;
             drag.Commit=(id,x,y)=>Act(()=>{Check();SaveAutomation(d=>MasterDiagram.Move(d,target,id,x,y));masterLayoutModule=id;masterLayoutMessage=WindowText("Module position applied.","Modulposition übernommen.");Refresh();});
+            surface.AddModes(moving=>{
+                if(!Alive()||masterLayoutMoving==moving)return;
+                drag.CancelGesture();
+                scroll.StopMovement();
+                masterLayoutMoving=moving;
+                masterLayoutMessage=null;
+                surface.ShowMode(moving);
+            });
+            surface.ShowMode(masterLayoutMoving);
         }
     }
 }

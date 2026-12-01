@@ -132,7 +132,7 @@ namespace EnusDE.Signaltechnik {
                 if(showGfmWorld)ClearWorldGfm();else{edit.Cancel();scene.HidePreview();EnableWorldGfm(null);}RebuildTool();
             }));
             if(!showGfmWorld)return;
-            c.AddLabel(LocalText.Select("Colours distinguish saved sections, not occupancy or permission. Click a coloured track. End posts mark saved path limits; they do not show C direction. Uncoloured track is not confirmed clear. Display range: 400 m; capped for performance.","Farben unterscheiden gespeicherte Abschnitte, keine Belegung oder Erlaubnis. Farbiges Gleis anklicken. Endpfosten markieren gespeicherte Weggrenzen; sie zeigen keine C-Wirkrichtung. Unmarkiertes Gleis ist nicht als frei bestätigt. Anzeigebereich: 400 m; aus Leistungsgründen begrenzt."));
+            c.AddContextHelp(LocalText.Select("Track highlights","Gleismarkierungen"),LocalText.Select("Colours distinguish saved sections, not occupancy or permission. Click a coloured track. End posts mark saved path limits; they do not show C direction. Uncoloured track is not confirmed clear. Display range: 400 m; capped for performance.","Farben unterscheiden gespeicherte Abschnitte, keine Belegung oder Erlaubnis. Farbiges Gleis anklicken. Endpfosten markieren gespeicherte Weggrenzen; sie zeigen keine C-Wirkrichtung. Unmarkiertes Gleis ist nicht als frei bestätigt. Anzeigebereich: 400 m; aus Leistungsgründen begrenzt."));
             c.AddField(LocalText.Select("Track display","Gleisanzeige"),WorldGfmStatus,UIPanelBuilder.Frequency.Periodic);
             var data=worldGfmData;
             var shared=Entry.Shared;
@@ -155,7 +155,7 @@ namespace EnusDE.Signaltechnik {
                     Entry.OpenWorldGfm(id,desk);
                 }));
             }
-            c.AddLabel(LocalText.Select("Edit boundaries and assignments through the existing checked editor. No arbitrary track cuts or automatic repairs are applied here.","Grenzen und Zuordnungen über den bestehenden geprüften Editor bearbeiten. Hier werden keine beliebigen Gleisschnitte oder automatischen Reparaturen angewendet."));
+            c.AddContextHelp(LocalText.Select("Edit the assignment","Zuordnung bearbeiten"),LocalText.Select("Edit boundaries and assignments through the existing checked editor. No arbitrary track cuts or automatic repairs are applied here.","Grenzen und Zuordnungen über den bestehenden geprüften Editor bearbeiten. Hier werden keine beliebigen Gleisschnitte oder automatischen Reparaturen angewendet."));
         }
         string WorldGfmStatus() {
             string error=worldGfmError??gfmWorld.Error;

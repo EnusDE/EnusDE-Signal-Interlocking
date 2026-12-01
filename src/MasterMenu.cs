@@ -9,7 +9,7 @@ namespace EnusDE.Signaltechnik {
         void BuildMasterMenu(UIPanelBuilder c) {
             c.AddSection(WindowText("Master interlocking modules","Übergeordnetes Stellwerk – Module"));
             if(editingWorkspace)c.AddButton(WindowText("Open visual module arrangement","Sichtbare Modultafel bearbeiten"),()=>Act(OpenMasterLayout));
-            c.AddLabel(WindowText("Local diagrams remain linked. Edit their track layout locally; move the whole module here. The master diagram also includes its own free-line fields. All views operate the same routes and locks.","Ortsstellwerke bleiben verknüpft. Ihr Gleisbild wird örtlich bearbeitet; hier wird das ganze Modul verschoben. Eigene Streckenfelder des ESTW bleiben erhalten. Alle Ansichten bedienen dieselben Fahrstraßen und Verschlüsse."));
+            c.AddContextHelp(LocalText.Select("Linked modules","Verknüpfte Module"),WindowText("Local diagrams remain linked. Edit their track layout locally; move the whole module here. The master diagram also includes its own free-line fields. All views operate the same routes and locks.","Ortsstellwerke bleiben verknüpft. Ihr Gleisbild wird örtlich bearbeitet; hier wird das ganze Modul verschoben. Eigene Streckenfelder des ESTW bleiben erhalten. Alle Ansichten bedienen dieselben Fahrstraßen und Verschlüsse."));
             string masterId=CurrentDesk?.IsMaster==true?CurrentDesk.Id:desks.Desks.Single(d=>d.Global).Id;
             foreach(var local in desks.Desks.Where(d=>!d.IsMaster&&(editingWorkspace||d.ShowInDispatcher)).OrderBy(d=>d.Code)) {
                 string id=local.Id,selectedScope=scope;var module=desks.Modules.SingleOrDefault(m=>m.Desk==id&&MasterDiagram.Owner(desks,m)==masterId);

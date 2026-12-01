@@ -24,7 +24,7 @@ namespace EnusDE.Signaltechnik {
             c.AddFieldToggle(LocalText.Get("Blockrichtungen automatisch abstimmen"),()=>blocks,v=>blocks=v,true);
             c.AddFieldToggle(LocalText.Get("Kontakt-Automatik für Zugfahrten"),()=>enabled,v=>enabled=v,true);
             c.AddFieldToggle(LocalText.Get("Zugeordnete Weichen gegen Wegpunkt-KI schützen"),()=>protect,v=>protect=v,true);
-            c.AddLabel(LocalText.Select("Electric drives are always protected against native waypoint AI. This option additionally protects mapped points while block coordination is enabled.","Elektrische Antriebe sind immer gegen die native Wegpunkt-KI geschützt. Diese Option schützt zusätzlich zugeordnete Weichen bei aktiver Blockabstimmung."));
+            c.AddContextHelp(LocalText.Select("Waypoint point protection","Weichenschutz für Wegpunkte"),LocalText.Select("Electric drives are always protected against native waypoint AI. This option additionally protects mapped points while block coordination is enabled.","Elektrische Antriebe sind immer gegen die native Wegpunkt-KI geschützt. Diese Option schützt zusätzlich zugeordnete Weichen bei aktiver Blockabstimmung."));
             c.AddLabel(LocalText.Get("Gilt für diese Welt. Bei aktiver Blockprüfung benötigen auch manuelle Zugfahrstraßen vollständige GFM-Abdeckung. Ortsinterne Rangierfahrten bleiben in ihrer normalen Fahrstraßenprüfung. Bestehende Fahrstraßen und Blockbindungen werden beim Ausschalten der Kontakt-Automatik weiter überwacht. Blockabstimmung nur bei vollständig aufgelösten Fahrstraßen ändern."));
             c.AddButton(LocalText.Get("Automatik-Einstellungen speichern"),()=>{Act(()=>{
                 if(scope!=selectedScope)throw new InvalidOperationException("Welt gewechselt. Einstellungen neu öffnen.");
@@ -70,7 +70,7 @@ namespace EnusDE.Signaltechnik {
             c.AddFieldToggle(LocalText.Get("Manuellen Fahrbetrieb zulassen"),()=>draft.AllowManual,v=>draft.AllowManual=v,true);
             c.AddFieldToggle(LocalText.Get("Wegpunktaufträge zulassen"),()=>draft.AllowWaypoint,v=>draft.AllowWaypoint=v,true);
             string retry=SignUnits.Number(draft.RetrySeconds);c.AddField(LocalText.Get("Erneute Prüfung (s)"),c.AddInputField(retry,v=>retry=v,"5",8));
-            c.AddLabel(LocalText.Get("Zuerst vollständige Folge zum vorrangigen Ziel prüfen, bei Scheitern das Ausweichziel. Beide gesperrt: warten und erneut prüfen. Rangierbetrieb löst keine Zugautomatik aus."));
+            c.AddContextHelp(LocalText.Select("Fallback destination","Ausweichziel"),LocalText.Get("Zuerst vollständige Folge zum vorrangigen Ziel prüfen, bei Scheitern das Ausweichziel. Beide gesperrt: warten und erneut prüfen. Rangierbetrieb löst keine Zugautomatik aus."));
             c.AddButton(LocalText.Get("Signalrolle und Automatik speichern"),()=>Act(()=>{
                 if(scope!=selectedScope||automationSignal!=id)throw new InvalidOperationException("Signal erneut auswählen.");
                 draft.RetrySeconds=ReadAutomationNumber(retry);draft.Validate(id);
@@ -106,9 +106,9 @@ namespace EnusDE.Signaltechnik {
             c.AddFieldToggle(LocalText.Get("Kontakt für Zugautomatik aktivieren"),()=>draft.Enabled,v=>draft.Enabled=v,true);
             c.AddFieldToggle(LocalText.Get("Experimentellen Achstest zählen"),()=>draft.AxleTest,v=>draft.AxleTest=v,true);
             c.AddFieldToggle(LocalText.Select("Show axle-test display on contact","Achstest-Display am Kontakt anzeigen"),()=>draft.ShowCounter,v=>draft.ShowCounter=v,true);
-            c.AddLabel(LocalText.Select("Counting and the physical display are separate options. Apply both with Save contact; this axle test does not provide track-clear proof.","Zählen und sichtbares Display sind getrennte Optionen. Beides mit Kontakt speichern übernehmen; der Achstest ist kein Gleisfreimeldenachweis."));
+            c.AddContextHelp(LocalText.Select("Axle counter and display","Achszähler und Display"),LocalText.Select("Counting and the physical display are separate options. Apply both with Save contact; this axle test does not provide track-clear proof.","Zählen und sichtbares Display sind getrennte Optionen. Beides mit Kontakt speichern übernehmen; der Achstest ist kein Gleisfreimeldenachweis."));
             c.AddLabel(LocalText.Select("Contact ID: ","Kontaktkennung: ")+"AZ-"+id.Substring(0,8));
-            c.AddLabel(LocalText.Select("Save the contact first, then configure the start signal's primary and alternate destination. Every intermediate main signal is included. Waypoint requests stop at the current waypoint; a new assignment needs a new trigger or manual request.","Zuerst Kontakt speichern, danach vorrangiges und alternatives Ziel des Startsignals einrichten. Jedes Zwischenhauptsignal wird einbezogen. Wegpunktanforderungen enden am aktuellen Wegpunkt; ein neuer Auftrag benötigt einen neuen Auslöser oder eine manuelle Anforderung."));
+            c.AddContextHelp(LocalText.Select("Set up contact requests","Kontaktanfragen einrichten"),LocalText.Select("Save the contact first, then configure the start signal's primary and alternate destination. Every intermediate main signal is included. Waypoint requests stop at the current waypoint; a new assignment needs a new trigger or manual request.","Zuerst Kontakt speichern, danach vorrangiges und alternatives Ziel des Startsignals einrichten. Jedes Zwischenhauptsignal wird einbezogen. Wegpunktanforderungen enden am aktuellen Wegpunkt; ein neuer Auftrag benötigt einen neuen Auslöser oder eine manuelle Anforderung."));
             if(!string.IsNullOrEmpty(contacts[index].Signal))c.AddButton(LocalText.Select("Configure start-signal automation","Startsignal-Automatik einrichten"),()=>Act(()=>{
                 if(scope!=selectedScope||Object(contacts[index].Signal)==null)throw new InvalidOperationException(LocalText.Select("Start signal changed. Reopen the contact.","Startsignal geändert. Kontakt erneut öffnen."));
                 automationSignal=contacts[index].Signal;automationPage=1;RefreshWorkspaceFields();
@@ -173,7 +173,7 @@ namespace EnusDE.Signaltechnik {
                 actionError=workspaceActionError;
                 actionErrorUntil=UnityEngine.Time.realtimeSinceStartup+5;
             }
-            c.AddLabel(LocalText.Select("Automatic detection prefers a train movement. A shunting alternative needs a proven local path and no train destination; an occupied or rejected train route never causes a fallback.","Automatische Erkennung bevorzugt die Zugfahrt. Eine Rangieralternative benötigt einen nachgewiesenen örtlichen Weg ohne Zugfahrziel; Belegung oder Ablehnung einer Zugfahrstraße lösen keinen Wechsel aus."));
+            c.AddContextHelp(LocalText.Select("Automatic choice of movement","Automatische Wahl der Fahrart"),LocalText.Select("Automatic detection prefers a train movement. A shunting alternative needs a proven local path and no train destination; an occupied or rejected train route never causes a fallback.","Automatische Erkennung bevorzugt die Zugfahrt. Eine Rangieralternative benötigt einen nachgewiesenen örtlichen Weg ohne Zugfahrziel; Belegung oder Ablehnung einer Zugfahrstraße lösen keinen Wechsel aus."));
             var movements=new[]{MovementRole.Unassigned,MovementRole.Train,MovementRole.Shunt};
             var labels=new List<string>{LocalText.Select("Automatic · prefer train routes","Automatisch · Zugfahrt bevorzugen"),LocalText.Get("Zugfahrt"),LocalText.Get("Rangierfahrt")};
             int choice=Math.Max(0,Array.IndexOf(movements,WaypointMovementSelection(car)));
